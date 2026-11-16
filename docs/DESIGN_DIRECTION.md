@@ -1,4 +1,6 @@
-# AeroTrace Visual Identity — Kareem Azzam, Design Lead
+# AeroTrace Visual Identity — Initial Proposal (Kareem Azzam)
+
+**Open for group feedback; palette and design direction can be reconsidered before implementation.**
 
 Target: **Opera GX-level polish with its own aviation identity**, not a copied gaming-browser UI. Dark graphite surfaces, vivid signal cyan, selective violet, layered depth, subtle radar geometry, purposeful motion, smooth keyboard-first search and elegant typography.
 
