@@ -2,9 +2,9 @@
 
 ## Team
 
-- **Kareem Azzam (534345):** Project lead, architecture decisions, ranking, key interface experience, integration, final review.
-- **Muhammad Ali Hassan (541905):** Data ingestion, preprocessing, lexicon, forward/inverted indexes, Trie autocomplete.
-- **Umayrah Masood Malik (553742):** Disk barrels, API, semantic matching, new-document ingestion, deployment.
+- **Kareem Azzam (534345):** Project lead; Nov 29 inverted index and end-to-end integration; subsequent ranking, key interface experience, final review.
+- **Muhammad Ali Hassan (541905):** Nov 29 data ingestion, preprocessing, tokenizer and lexicon; later Trie autocomplete.
+- **Umayrah Masood Malik (553742):** Nov 29 forward index; later disk barrels, API, semantic matching, new-document ingestion and deployment.
 
 **Ownership is provisional.** Each person should propose adjustments if an assignment does not fit their skills or workload; the group will agree before implementation. Each member must understand their contributions at the viva.
 
