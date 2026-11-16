@@ -1,0 +1,5 @@
+# AeroTrace code owner — all files
+# Code-owner review of teammates' pull requests is required when enabled in repository rules.
+# IMPORTANT: GitHub does not allow an author to approve their own PR. Kareem's
+# own changes will need a separate authorized process; do not bypass review secretly.
+* @kadee99
