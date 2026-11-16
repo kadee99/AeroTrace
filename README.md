@@ -8,9 +8,9 @@ A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace 
 
 | Name | CMS ID | Proposed primary responsibility |
 | --- | --- | --- |
-| **Kareem Azzam** | **534345** | Project lead; system decisions, ranking, main UI and UX, integration, performance review |
-| **Muhammad Ali Hassan** | **541905** | Dataset validation, lexicon, forward and inverted indexes, autocomplete |
-| **Umayrah Masood Malik** | **553742** | Barrels, FastAPI search endpoints, semantic matching, document addition, deployment |
+| **Kareem Azzam** | **534345** | Project lead; **Nov 29 inverted index + pipeline integration**; then ranking, main UI/UX, performance review |
+| **Muhammad Ali Hassan** | **541905** | **Nov 29 dataset validation/tokenizer + lexicon**; then autocomplete |
+| **Umayrah Masood Malik** | **553742** | **Nov 29 forward index**; then barrels, FastAPI search endpoints, semantic matching, document addition, deployment |
 
 **This is a proposed distribution for the team's discussion, not a final assignment.** All three members may suggest changes; we will agree on a fair division before feature development. Everyone will test and understand their own implementation.
 
@@ -57,6 +57,7 @@ python -m pytest -q
 - [Team collaboration workflow](CONTRIBUTING.md)
 - [System architecture and index contracts](docs/ARCHITECTURE.md)
 - [Milestone plan](docs/ROADMAP.md)
+- [November 29 deliverable — exact individual tasks](docs/NOV29_DELIVERABLE.md)
 - [Premium visual design direction](docs/DESIGN_DIRECTION.md)
 - [Local dataset instructions](data/README.md)
 
