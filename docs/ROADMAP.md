@@ -11,4 +11,4 @@
 
 **Full original proposal and data audit:** 47,723 distinct reports and 225-word median. Use train, validation and test splits, retain >45,000 after preprocessing.
 
-Each member should show real contributions in issues, code commits, PRs, review comments and tests. This is an intended plan, adjustable if a task proves too large.
+**Proposed, not final:** the group will review these responsibilities together. If anyone prefers a different task or believes the division is unfair, we will reconsider and rebalance it. Everyone should show genuine contributions in issues, commits, pull requests, review comments and tests.
