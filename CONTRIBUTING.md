@@ -6,24 +6,24 @@
 - **Muhammad Ali Hassan (541905):** Data ingestion, preprocessing, lexicon, forward/inverted indexes, Trie autocomplete.
 - **Umayrah Masood Malik (553742):** Disk barrels, API, semantic matching, new-document ingestion, deployment.
 
-Assignments describe intended ownership, not work already completed. Each person must understand and defend their own contributions at the viva.
+**Ownership is provisional.** Each person should propose adjustments if an assignment does not fit their skills or workload; the group will agree before implementation. Each member must understand their contributions at the viva.
 
-## Set up GitHub + VS Code + Copilot
+## Set up GitHub + VS Code
 
 1. Accept Kareem's invitation to the private GitHub repository.
 2. Install Git, Python 3.11+, Node.js 20+, and Visual Studio Code.
-3. Install VS Code extensions **GitHub Copilot** (with Copilot Chat functionality) and **Python**. GitHub Copilot may require activation/eligibility on your account.
-4. Sign into **your own GitHub account** in VS Code and authorize Copilot.
+3. Install the **Python** extension for VS Code.
+4. Sign into **your own GitHub account** in VS Code.
 5. Press Ctrl+Shift+P → **Git: Clone** → paste https://github.com/kadee99/AeroTrace.git → choose directory → Open folder. You can alternatively run `git clone https://github.com/kadee99/AeroTrace.git`.
 6. Set `git config --global user.name "Your Full Name"` and `git config --global user.email "YOUR_VERIFIED_GITHUB_EMAIL"`. Do not use someone else's Git identity.
-7. Follow the local setup in README. Opening the repo folder is enough for Copilot to work in the workspace; there is no separate Copilot-to-repository sync step.
+7. Follow the local setup in README.
 
 ## Development flow
 
 1. Choose your own assigned GitHub issue and discuss the expected behavior.
 2. `git switch main` and `git pull origin main`.
 3. Create a personal branch, for example `feat/muhammad-ali/lexicon`, `feat/umayrah/barrels`, or `feat/kareem/search-experience`.
-4. Implement a coherent feature, run tests, manually review any AI-suggested changes, then commit with a specific message.
+4. Implement a coherent feature, run tests, review and understand your changes, then commit with a specific message.
 5. `git push -u origin YOUR_BRANCH`; open a pull request against `main` linked to the issue.
 6. Ask another team member for review, address comments, then merge. Avoid direct commits to `main` during feature work.
 7. Update tests and docs as the behavior changes.
