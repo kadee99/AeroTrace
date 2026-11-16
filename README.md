@@ -1,2 +1,63 @@
-# AeroTrace
-AeroTrace is an advanced aviation incident search engine built using custom indexing algorithms, intelligent ranking, semantic search, and a modern interactive interface.
+# AeroTrace — Aviation Safety Report Search Engine
+
+A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace will explore NASA Aviation Safety Reporting System incident narratives through custom, file-based search indexes and a premium aviation-inspired interface.
+
+**Current state:** Starter backend and visual preview only. Indexing, retrieval, semantic matching, autocomplete, and upload features have not been built yet.
+
+## Official group members
+
+| Name | CMS ID | Proposed primary responsibility |
+| --- | --- | --- |
+| **Kareem Azzam** | **534345** | Project lead; system decisions, ranking, main UI and UX, integration, performance review |
+| **Muhammad Ali Hassan** | **541905** | Dataset validation, lexicon, forward and inverted indexes, autocomplete |
+| **Umayrah Masood Malik** | **553742** | Barrels, FastAPI search endpoints, semantic matching, document addition, deployment |
+
+Each member owns meaningful work and must be able to explain and test their implementation; reviews are shared.
+
+## Dataset
+
+NASA ASRS collection distributed on [Hugging Face](https://huggingface.co/datasets/elihoole/asrs-aviation-reports) by elihoole. Our pre-processing audit: **47,723 unique report IDs** across train (38,655), validation (4,295), and test (4,773); median **225 words**; no missing narratives or duplicate ACNs. After preprocessing we must still retain **more than 45,000 unique records**, using all three splits, as the TA confirmed. Ranking will incorporate incident date and incident category.
+
+The uploader declares Apache-2.0; attribute NASA ASRS and the uploader and respect any applicable upstream conditions. **Do not publish raw reports in this repository.**
+
+## Local setup
+
+Requirements: Python 3.11+, Node 20+, Git, VS Code.
+
+### Backend (terminal 1)
+
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Check http://127.0.0.1:8000/api/health . Search is **not yet implemented**.
+
+### Frontend (terminal 2)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 . The homepage is a non-searching **design preview** until backend integration.
+
+### Tests
+```powershell
+cd backend
+python -m pytest -q
+```
+
+## Documentation
+
+- [Contribution and Copilot workflow](CONTRIBUTING.md)
+- [System architecture and index contracts](docs/ARCHITECTURE.md)
+- [Milestone plan](docs/ROADMAP.md)
+- [Premium visual design direction](docs/DESIGN_DIRECTION.md)
+- [Local dataset instructions](data/README.md)
+
+All member work should happen through issue-linked feature branches and reviewed pull requests, not one final bulk upload.

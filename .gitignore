@@ -218,3 +218,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AeroTrace local data, indexes and embeddings
+data/raw/
+data/processed/
+data/indexes/
+data/embeddings/
+*.jsonl
+*.parquet
+*.pkl
+*.pickle
+*.npy
+*.npz
+# Node / Vite
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+# Secrets and system files
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
