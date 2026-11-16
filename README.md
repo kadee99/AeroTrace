@@ -4,7 +4,7 @@ A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace 
 
 **Current state:** Starter backend and visual preview only. Indexing, retrieval, semantic matching, autocomplete, and upload features have not been built yet.
 
-## Official group members
+## Group members and proposed ownership
 
 | Name | CMS ID | Proposed primary responsibility |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace 
 | **Muhammad Ali Hassan** | **541905** | Dataset validation, lexicon, forward and inverted indexes, autocomplete |
 | **Umayrah Masood Malik** | **553742** | Barrels, FastAPI search endpoints, semantic matching, document addition, deployment |
 
-Each member owns meaningful work and must be able to explain and test their implementation; reviews are shared.
+**This is a proposed distribution for the team's discussion, not a final assignment.** All three members may suggest changes; we will agree on a fair division before feature development. Everyone will test and understand their own implementation.
 
 ## Dataset
 
@@ -54,7 +54,7 @@ python -m pytest -q
 
 ## Documentation
 
-- [Contribution and Copilot workflow](CONTRIBUTING.md)
+- [Team collaboration workflow](CONTRIBUTING.md)
 - [System architecture and index contracts](docs/ARCHITECTURE.md)
 - [Milestone plan](docs/ROADMAP.md)
 - [Premium visual design direction](docs/DESIGN_DIRECTION.md)
