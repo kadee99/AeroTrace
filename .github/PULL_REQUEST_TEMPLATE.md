@@ -7,7 +7,7 @@ Closes #
 
 ## Evidence
 - [ ] I ran applicable tests locally.
-- [ ] I reviewed and understand this implementation, including any AI assistance.
+- [ ] I reviewed and understand this implementation.
 - [ ] I checked for accidental datasets, index files, embeddings and secrets.
 - [ ] I added tests and documentation as needed.
 - [ ] Another teammate reviewed the pull request.
