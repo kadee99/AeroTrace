@@ -57,7 +57,6 @@ python -m pytest -q
 - [Team collaboration workflow](CONTRIBUTING.md)
 - [System architecture and index contracts](docs/ARCHITECTURE.md)
 - [Milestone plan](docs/ROADMAP.md)
-- [Kareem's contributions and viva preparation log](docs/KAREEM_VIVA_LOG.md)
 - [Nov 29 validation and submission checklist](docs/NOV29_SUBMISSION_CHECKLIST.md)
 - [Premium visual design direction](docs/DESIGN_DIRECTION.md)
 - [Local dataset instructions](data/README.md)
