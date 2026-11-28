@@ -225,6 +225,7 @@ data/processed/
 data/indexes/
 data/embeddings/
 *.jsonl
+!backend/tests/fixtures/*.jsonl
 *.parquet
 *.pkl
 *.pickle
@@ -240,3 +241,4 @@ frontend/.vite/
 !.env.example
 .DS_Store
 Thumbs.db
+.vscode/
