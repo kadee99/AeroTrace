@@ -26,7 +26,7 @@ def sample(tmp_path):
         2: [(2, 1, [1])],
         3: [(3, 1, [0])],
         4: [(3, 1, [1])],
-        5: [(4, 30, list(range(30)))],
+        5: [(4, 80, list(range(80)))],
     }
     source = tmp_path / "inverted_index.jsonl"
     root = tmp_path / "barrels"
@@ -86,7 +86,7 @@ def test_storage_exact_counts_and_oversized_term(sample):
     assert result["scope"] == "storage-only"
     assert result["terms"] == 6
     assert result["postings"] == 7
-    assert result["tokens"] == 37
+    assert result["tokens"] == 87
     assert result["barrels"] == 3
     assert result["reader_batches_checked"] == 0
     assert result["selective_io_measured"] is False
