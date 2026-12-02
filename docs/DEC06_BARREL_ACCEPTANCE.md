@@ -17,11 +17,11 @@ From a clean checkout, in `backend/`, with Python 3.11 or newer:
 ```sh
 python -m pip install -r requirements.txt
 python -m pytest -q
-python -m app.preprocessing --raw-dir tests/fixtures --out-dir ../data/milestone2-scratch/processed --min-records 1
-python -m app.build_indexes --processed-dir ../data/milestone2-scratch/processed --index-dir ../data/milestone2-scratch/indexes
-python -m app.index_audit --processed-dir ../data/milestone2-scratch/processed --index-dir ../data/milestone2-scratch/indexes
-python -m app.barrels --inverted-path ../data/milestone2-scratch/indexes/inverted_index.jsonl --barrel-dir ../data/milestone2-scratch/barrels --target-bytes 128
-python -m app.barrel_acceptance --inverted-path ../data/milestone2-scratch/indexes/inverted_index.jsonl --barrel-dir ../data/milestone2-scratch/barrels
+python -m app.preprocessing --raw-dir tests/fixtures --out-dir ../data/indexes/milestone2-scratch/processed --min-records 1
+python -m app.build_indexes --processed-dir ../data/indexes/milestone2-scratch/processed --index-dir ../data/indexes/milestone2-scratch/indexes
+python -m app.index_audit --processed-dir ../data/indexes/milestone2-scratch/processed --index-dir ../data/indexes/milestone2-scratch/indexes
+python -m app.barrels --inverted-path ../data/indexes/milestone2-scratch/indexes/inverted_index.jsonl --barrel-dir ../data/indexes/milestone2-scratch/barrels --target-bytes 128
+python -m app.barrel_acceptance --inverted-path ../data/indexes/milestone2-scratch/indexes/inverted_index.jsonl --barrel-dir ../data/indexes/milestone2-scratch/barrels
 ```
 
 The tiny 128-byte target forces multiple files on the existing synthetic fixtures; it is not the proposed production default (4 MiB). Use a new scratch destination for subsequent rebuilds. Do not overwrite existing barrel output. If the team changes the CLI contract, update the commands after review. Delete only your own scratch files when finished; do not remove real dataset directories.
