@@ -1,0 +1,45 @@
+# December 6 milestone: barrel acceptance and submission
+
+## Status and ownership
+
+The November 29 indexing stack is integrated. This milestone adds disk barrels; query ranking, autocomplete, UI and document addition remain later work. See #5 (Umayrah: builder and reader), #27 (Ali: test/benchmark preparation), and #28 (Kareem: independent verification, integration, submission). Kareem approves teammate PRs before merging. Do not commit raw datasets or generated indexes.
+
+## Independent acceptance gate
+
+The module `app.barrel_acceptance` independently streams the original inverted-index JSONL and checks the saved manifest and barrels, including exact posting equality, term/document IDs, frequencies, positions, byte boundaries, coverage, oversized-term isolation, unsafe filenames and symlinks. With the real reader available, it also checks every five-term batch, duplicates, single and unknown lookups, and document frequencies. Its unit tests use hand-written files and a fake reader, so passing those tests **does not prove** the actual barrel implementation works.
+
+This is an offline exhaustive checker. It deliberately reads all records; it does not establish the reader's selective I/O efficiency. Verify selective reads and RAM/latency separately against #27's harness with actual file-open/read instrumentation and measured benchmark output.
+
+## Reproducible sample run (after #5 is implemented)
+
+From a clean checkout, in `backend/`, with Python 3.11 or newer:
+
+```sh
+python -m pip install -r requirements.txt
+python -m pytest -q
+python -m app.preprocessing --raw-dir tests/fixtures --out-dir ../data/indexes/milestone2-scratch/processed --min-records 1
+python -m app.build_indexes --processed-dir ../data/indexes/milestone2-scratch/processed --index-dir ../data/indexes/milestone2-scratch/indexes
+python -m app.index_audit --processed-dir ../data/indexes/milestone2-scratch/processed --index-dir ../data/indexes/milestone2-scratch/indexes
+python -m app.barrels --inverted-path ../data/indexes/milestone2-scratch/indexes/inverted_index.jsonl --barrel-dir ../data/indexes/milestone2-scratch/barrels --target-bytes 128
+python -m app.barrel_acceptance --inverted-path ../data/indexes/milestone2-scratch/indexes/inverted_index.jsonl --barrel-dir ../data/indexes/milestone2-scratch/barrels
+```
+
+The tiny 128-byte target forces multiple files on the existing synthetic fixtures; it is not the proposed production default (4 MiB). Use a new scratch destination for subsequent rebuilds. Do not overwrite existing barrel output. If the team changes the CLI contract, update the commands after review. Delete only your own scratch files when finished; do not remove real dataset directories.
+
+## Full dataset (local, not committed)
+
+Run the existing preprocessing/indexing pipeline against all three ASRS splits, then the original index audit in `--full` mode. Build barrels with the agreed production target in a fresh local directory. Run the independent barrel acceptance checker against those files, not synthetic substitutes. Record exact input size, number of terms/postings/tokens, barrel count and disk bytes. Run selective-read instrumentation and comparative benchmark with the same workloads, separately measured process memory, first/repeated access and platform/Python version. State any unavailable metrics rather than inventing them.
+
+`--storage-only` is available for debugging the disk structure; the normal acceptance command requires the real reader. A pass labelled "storage-only" is not final acceptance.
+
+## Final submission checklist
+
+- [ ] Reviewed and approved implementation and independent validation PRs.
+- [ ] Combined backend tests and frontend build pass.
+- [ ] Small sample regenerates the original index and all barrel files in a clean directory; actual reader acceptance passes.
+- [ ] Exact postings and selective-read behavior verified; corruption/path handling and rebuild safety tested.
+- [ ] Full-data measurements recorded with source and limitations.
+- [ ] Prepare runnable ZIP with required Python source, raw/processed sample as appropriate, run instructions, verified results and optional proposal-style report. Do not include full corpus or credentials.
+- [ ] User submits to LMS before December 6, 11:59 PM Pakistan time.
+
+Only check off results that have actually been verified. Original milestone 1 files and history must remain intact.
