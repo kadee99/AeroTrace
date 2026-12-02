@@ -2,7 +2,7 @@
 
 A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace will explore NASA Aviation Safety Reporting System incident narratives through custom, file-based search indexes and a premium aviation-inspired interface.
 
-**Current state:** Starter backend and visual preview only. Indexing, retrieval, semantic matching, autocomplete, and upload features have not been built yet.
+**Current state:** First-milestone preprocessing, lexicon, forward index and inverted index are integrated; independent validation is available. Barrel implementation is in progress for December 6. Search/ranking, semantic matching, autocomplete, and upload are planned; the frontend remains a visual preview.
 
 ## Group members and proposed ownership
 
@@ -57,6 +57,7 @@ python -m pytest -q
 - [Team collaboration workflow](CONTRIBUTING.md)
 - [System architecture and index contracts](docs/ARCHITECTURE.md)
 - [Milestone plan](docs/ROADMAP.md)
+- [December 6 barrel acceptance and submission guide](docs/DEC06_BARREL_ACCEPTANCE.md)
 - [Nov 29 validation and submission checklist](docs/NOV29_SUBMISSION_CHECKLIST.md)
 - [Premium visual design direction](docs/DESIGN_DIRECTION.md)
 - [Local dataset instructions](data/README.md)
