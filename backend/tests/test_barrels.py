@@ -46,6 +46,21 @@ def test_build_and_reader_match_source_and_independent_acceptance(source, tmp_pa
     ] == [str(oversized)]
 
 
+def test_build_output_is_deterministic(source, tmp_path):
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    build_barrels(source, first_dir, target_bytes=TINY_TARGET)
+    build_barrels(source, second_dir, target_bytes=TINY_TARGET)
+
+    def files_by_name(root):
+        return {
+            path.name: path.read_bytes()
+            for path in sorted(root.iterdir(), key=lambda item: item.name)
+        }
+
+    assert files_by_name(first_dir) == files_by_name(second_dir)
+
+
 def test_get_many_deduplicates_reads_only_requested_records_once_per_barrel(
     source, tmp_path, monkeypatch
 ):
