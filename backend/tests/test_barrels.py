@@ -183,6 +183,42 @@ def test_truncated_requested_record_fails_instead_of_looking_missing(source, tmp
         index.get(0)
 
 
+@pytest.mark.parametrize(
+    ("stage", "message"),
+    [
+        ("root", "cannot read barrel manifest"),
+        ("manifest", "cannot read barrel manifest"),
+        ("barrel", "cannot resolve barrel file"),
+    ],
+)
+def test_path_resolution_failures_are_reported_as_barrel_errors(
+    source, tmp_path, monkeypatch, stage, message
+):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    index = BarrelIndex.open(barrel_dir)
+    original_resolve = Path.resolve
+    failing_path = {
+        "root": barrel_dir,
+        "manifest": barrel_dir / "manifest.json",
+        "barrel": barrel_dir / json.loads(
+            (barrel_dir / "manifest.json").read_text(encoding="utf-8")
+        )["terms"]["0"]["barrel"],
+    }[stage]
+
+    def fail_with_symlink_loop(path, *args, **kwargs):
+        if path == failing_path:
+            raise RuntimeError("symlink loop")
+        return original_resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", fail_with_symlink_loop)
+    with pytest.raises(BarrelError, match=message):
+        if stage == "barrel":
+            index.get(0)
+        else:
+            BarrelIndex.open(barrel_dir)
+
+
 def test_malformed_source_does_not_publish_or_leave_staging(tmp_path):
     source = tmp_path / "invalid.jsonl"
     source.write_text('{"term_id":1,"postings":[[3,2,[0]]]}\n', encoding="utf-8")

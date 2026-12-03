@@ -89,7 +89,7 @@ def _safe_barrel_path(root: Path, name: str) -> Path:
         raise BarrelError(f"unsafe barrel file is a symlink: {name}")
     try:
         resolved = path.resolve(strict=True)
-    except OSError as exc:
+    except (OSError, RuntimeError) as exc:
         raise BarrelError(f"cannot resolve barrel file {name}: {exc}") from exc
     if resolved.parent != root or not resolved.is_file():
         raise BarrelError(f"missing or unsafe barrel file: {name}")
@@ -246,7 +246,7 @@ class BarrelIndex:
             raw_manifest = manifest_path.read_bytes()
         except BarrelError:
             raise
-        except OSError as exc:
+        except (OSError, RuntimeError) as exc:
             raise BarrelError(f"cannot read barrel manifest in {root}: {exc}") from exc
 
         manifest = _decode_json(raw_manifest, "manifest")
