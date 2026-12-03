@@ -1,0 +1,172 @@
+"""Tests for streaming barrel construction and selective posting reads."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.barrel_acceptance import verify_barrels
+from app.barrels import BarrelError, BarrelIndex, build_barrels
+from barrel_fixtures import EXPECTED, TINY_TARGET, record_sizes, write_empty_index, write_inverted_index
+
+
+@pytest.fixture
+def source(tmp_path: Path) -> Path:
+    return write_inverted_index(tmp_path / "inverted_index.jsonl")
+
+
+def test_build_and_reader_match_source_and_independent_acceptance(source, tmp_path):
+    barrel_dir = tmp_path / "barrels"
+    manifest_path = build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+
+    assert manifest_path == barrel_dir / "manifest.json"
+    index = BarrelIndex.open(barrel_dir)
+    assert index.terms() == sorted(EXPECTED)
+    assert {term: index.get(term) for term in index.terms()} == EXPECTED
+    assert verify_barrels(source, barrel_dir, index)["scope"] == "storage-and-reader"
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    oversized = next(term for term, size in record_sizes().items() if size > TINY_TARGET)
+    oversized_barrels = {
+        entry["barrel"] for term, entry in manifest["terms"].items()
+        if int(term) == oversized
+    }
+    assert len(oversized_barrels) == 1
+    assert [
+        term for term, entry in manifest["terms"].items()
+        if entry["barrel"] in oversized_barrels
+    ] == [str(oversized)]
+
+
+def test_get_many_deduplicates_reads_only_requested_records_once_per_barrel(
+    source, tmp_path, monkeypatch
+):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    index = BarrelIndex.open(barrel_dir)
+    manifest = json.loads((barrel_dir / "manifest.json").read_text(encoding="utf-8"))
+    requested = [0, 5, 20, 999, 0]
+    wanted = {term: entry for term, entry in manifest["terms"].items()
+              if int(term) in {0, 5, 20}}
+    opened: list[str] = []
+    reads: list[tuple[str, int]] = []
+    original_open = Path.open
+
+    class ReadSpy:
+        def __init__(self, path: Path, stream):
+            self.path = path
+            self.stream = stream
+
+        def __enter__(self):
+            self.stream.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self.stream.__exit__(*args)
+
+        def seek(self, offset):
+            return self.stream.seek(offset)
+
+        def read(self, size=-1):
+            reads.append((self.path.name, size))
+            return self.stream.read(size)
+
+    def tracked_open(path, *args, **kwargs):
+        stream = original_open(path, *args, **kwargs)
+        if path.name.startswith("barrel-"):
+            opened.append(path.name)
+            return ReadSpy(path, stream)
+        return stream
+
+    monkeypatch.setattr(Path, "open", tracked_open)
+    result = index.get_many(requested)
+
+    assert result == {0: EXPECTED[0], 5: EXPECTED[5], 20: EXPECTED[20], 999: []}
+    assert len(opened) == len(set(opened))
+    assert set(opened) == {entry["barrel"] for entry in wanted.values()}
+    assert set(reads) == {
+        (manifest["terms"][str(term)]["barrel"],
+         manifest["terms"][str(term)]["length"])
+        for term in {0, 5, 20}
+    }
+    assert len(reads) == 3
+
+
+def test_metadata_lookups_do_not_open_barrel_files(source, tmp_path, monkeypatch):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    index = BarrelIndex.open(barrel_dir)
+    original_open = Path.open
+
+    def reject_barrel_open(path, *args, **kwargs):
+        if path.name.startswith("barrel-"):
+            raise AssertionError("metadata lookup opened a barrel")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", reject_barrel_open)
+    assert index.doc_freq(0) == len(EXPECTED[0])
+    assert index.doc_freq(999) == 0
+    assert index.terms() == sorted(EXPECTED)
+
+
+@pytest.mark.parametrize("term_id", [-1, True, "0", 0.0])
+def test_invalid_term_ids_raise_clear_error(source, tmp_path, term_id):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    index = BarrelIndex.open(barrel_dir)
+
+    for lookup in (index.get, index.doc_freq):
+        with pytest.raises(BarrelError, match="non-negative integer"):
+            lookup(term_id)
+    with pytest.raises(BarrelError, match="non-negative integer"):
+        index.get_many([0, term_id])
+
+
+def test_truncated_requested_record_fails_instead_of_looking_missing(source, tmp_path):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    index = BarrelIndex.open(barrel_dir)
+    entry = json.loads((barrel_dir / "manifest.json").read_text())["terms"]["0"]
+    path = barrel_dir / entry["barrel"]
+    path.write_bytes(path.read_bytes()[:entry["offset"] + entry["length"] - 1])
+
+    with pytest.raises(BarrelError, match="file size|truncated|incomplete"):
+        index.get(0)
+
+
+def test_malformed_source_does_not_publish_or_leave_staging(tmp_path):
+    source = tmp_path / "invalid.jsonl"
+    source.write_text('{"term_id":1,"postings":[[3,2,[0]]]}\n', encoding="utf-8")
+    destination = tmp_path / "barrels"
+
+    with pytest.raises(BarrelError, match="positions or frequency"):
+        build_barrels(source, destination, target_bytes=64)
+
+    assert not destination.exists()
+    assert list(tmp_path.glob(".barrels.staging-*")) == []
+
+
+def test_existing_nonempty_destination_is_unchanged(source, tmp_path):
+    destination = tmp_path / "barrels"
+    destination.mkdir()
+    marker = destination / "keep.txt"
+    marker.write_text("unchanged", encoding="utf-8")
+
+    with pytest.raises(BarrelError, match="already exists"):
+        build_barrels(source, destination, target_bytes=TINY_TARGET)
+
+    assert marker.read_text(encoding="utf-8") == "unchanged"
+    assert list(destination.iterdir()) == [marker]
+
+
+def test_empty_source_builds_empty_manifest_and_returns_unknowns(tmp_path):
+    source = write_empty_index(tmp_path / "empty.jsonl")
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=100)
+    index = BarrelIndex.open(barrel_dir)
+
+    assert index.terms() == []
+    assert index.get(5) == []
+    assert index.get_many([5, 5]) == {5: []}
+    assert index.doc_freq(5) == 0

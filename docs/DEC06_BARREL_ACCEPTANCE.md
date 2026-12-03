@@ -4,13 +4,33 @@
 
 The November 29 indexing stack is integrated. This milestone adds disk barrels; query ranking, autocomplete, UI and document addition remain later work. See #5 (Umayrah: builder and reader), #27 (Ali: test/benchmark preparation), and #28 (Kareem: independent verification, integration, submission). Kareem approves teammate PRs before merging. Do not commit raw datasets or generated indexes.
 
+## Barrel implementation
+
+`backend/app/barrels.py` implements the issue #5 interface using only the Python standard library. The default CLI partitions `data/indexes/inverted_index.jsonl` into `data/indexes/barrels/` with a 4 MiB soft target:
+
+```sh
+python -m app.barrels
+python -m app.barrels --inverted-path PATH --barrel-dir PATH --target-bytes 4194304
+```
+
+The version 1 `manifest.json` maps each term ID to a numbered JSONL barrel and its byte offset, record length (including its newline), and document frequency. `BarrelIndex.open()` loads only this manifest; `get()` and `get_many()` seek to requested records, opening each needed barrel at most once per batch. `terms()` and `doc_freq()` use manifest metadata only. Repeated requested IDs are deduplicated, unknown non-negative IDs return empty postings/zero frequency, and invalid IDs or corrupt files raise `BarrelError`.
+
+The builder validates source ordering and posting structure, writes into a temporary staging directory, and publishes only after success. It refuses to overwrite a non-empty destination; rebuild into a new directory. A record exceeding the target is kept intact in a barrel by itself. Empty input produces an empty manifest and no barrel files.
+
+Run the focused implementation tests, independent acceptance test, and independent contract checker from `backend/`:
+
+```sh
+python -m pytest -q tests/test_barrels.py tests/test_barrel_acceptance.py
+python -m scripts.run_barrel_checks
+```
+
 ## Independent acceptance gate
 
 The module `app.barrel_acceptance` independently streams the original inverted-index JSONL and checks the saved manifest and barrels, including exact posting equality, term/document IDs, frequencies, positions, byte boundaries, coverage, oversized-term isolation, unsafe filenames and symlinks. With the real reader available, it also checks every five-term batch, duplicates, single and unknown lookups, and document frequencies. Its unit tests use hand-written files and a fake reader, so passing those tests **does not prove** the actual barrel implementation works.
 
 This is an offline exhaustive checker. It deliberately reads all records; it does not establish the reader's selective I/O efficiency. Verify selective reads and RAM/latency separately against #27's harness with actual file-open/read instrumentation and measured benchmark output.
 
-## Reproducible sample run (after #5 is implemented)
+## Reproducible synthetic sample run
 
 From a clean checkout, in `backend/`, with Python 3.11 or newer:
 
@@ -29,6 +49,15 @@ The tiny 128-byte target forces multiple files on the existing synthetic fixture
 ## Full dataset (local, not committed)
 
 Run the existing preprocessing/indexing pipeline against all three ASRS splits, then the original index audit in `--full` mode. Build barrels with the agreed production target in a fresh local directory. Run the independent barrel acceptance checker against those files, not synthetic substitutes. Record exact input size, number of terms/postings/tokens, barrel count and disk bytes. Run selective-read instrumentation and comparative benchmark with the same workloads, separately measured process memory, first/repeated access and platform/Python version. State any unavailable metrics rather than inventing them.
+
+With the real index available, the benchmark harness compares fresh-process baseline and barrel readers using the same generated workload:
+
+```sh
+python -m scripts.benchmark_barrels --inverted-path PATH --barrel-dir NEW_PATH --build --target-bytes 4194304 --runs 3 --passes 5 --output REPORT.json
+python -m app.barrel_acceptance --inverted-path PATH --barrel-dir NEW_PATH
+```
+
+Use a new barrel directory and report file for each build. The harness reports build time, startup, first/repeated access, process peak RSS and result digests; it does not flush the operating-system file cache. Keep reports and all generated indexes local.
 
 `--storage-only` is available for debugging the disk structure; the normal acceptance command requires the real reader. A pass labelled "storage-only" is not final acceptance.
 
