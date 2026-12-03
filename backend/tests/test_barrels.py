@@ -277,6 +277,21 @@ def test_open_rejects_invalid_manifest_metadata(source, tmp_path, field, value, 
         BarrelIndex.open(barrel_dir)
 
 
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_open_rejects_nonstandard_json_constants(source, tmp_path, constant):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    manifest_path = barrel_dir / "manifest.json"
+    raw_manifest = manifest_path.read_text(encoding="utf-8").rstrip()
+    manifest_path.write_text(
+        raw_manifest[:-1] + f',"extra":{constant}}}\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(BarrelError, match="invalid JSON constant"):
+        BarrelIndex.open(barrel_dir)
+
+
 @pytest.mark.parametrize(
     "filename",
     [
@@ -347,6 +362,22 @@ def test_invalid_source_order_and_duplicate_keys_leave_no_output(tmp_path, raw):
     destination = tmp_path / "barrels"
 
     with pytest.raises(BarrelError):
+        build_barrels(source, destination, target_bytes=TINY_TARGET)
+
+    assert not destination.exists()
+    assert list(tmp_path.glob(".barrels.staging-*")) == []
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_builder_rejects_nonstandard_json_constants_without_publishing(tmp_path, constant):
+    source = tmp_path / "invalid.jsonl"
+    source.write_text(
+        f'{{"term_id":0,"postings":[[1,1,[0]]],"extra":{constant}}}\n',
+        encoding="utf-8",
+    )
+    destination = tmp_path / "barrels"
+
+    with pytest.raises(BarrelError, match="invalid JSON constant"):
         build_barrels(source, destination, target_bytes=TINY_TARGET)
 
     assert not destination.exists()

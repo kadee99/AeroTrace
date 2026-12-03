@@ -9,7 +9,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, NoReturn
 
 DEFAULT_INDEX_DIR = Path(__file__).resolve().parents[2] / "data" / "indexes"
 DEFAULT_TARGET_BYTES = 4 * 1024 * 1024
@@ -36,9 +36,17 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _reject_json_constant(value: str) -> NoReturn:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
 def _decode_json(raw: bytes, where: str) -> object:
     try:
-        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        return json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_json_constant,
+        )
     except (UnicodeDecodeError, ValueError) as exc:
         raise BarrelError(f"{where}: invalid JSON: {exc}") from exc
 
