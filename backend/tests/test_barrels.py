@@ -170,3 +170,100 @@ def test_empty_source_builds_empty_manifest_and_returns_unknowns(tmp_path):
     assert index.get(5) == []
     assert index.get_many([5, 5]) == {5: []}
     assert index.doc_freq(5) == 0
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("format", "other-format", "format"),
+        ("version", True, "version"),
+        ("target_bytes", 0, "target_bytes"),
+        ("terms", [], "terms"),
+    ],
+)
+def test_open_rejects_invalid_manifest_metadata(source, tmp_path, field, value, message):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    manifest_path = barrel_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest[field] = value
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(BarrelError, match=message):
+        BarrelIndex.open(barrel_dir)
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "../outside.jsonl",
+        "C:\\outside\\barrel-000000.jsonl",
+        "subdir/barrel-000000.jsonl",
+        "untrusted.jsonl",
+    ],
+)
+def test_open_rejects_unsafe_manifest_barrel_names(source, tmp_path, filename):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=TINY_TARGET)
+    manifest_path = barrel_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["terms"]["0"]["barrel"] = filename
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(BarrelError, match="unsafe barrel filename"):
+        BarrelIndex.open(barrel_dir)
+
+
+@pytest.mark.parametrize(
+    ("corruption", "message"),
+    [
+        ("wrong-term", "term ID mismatch"),
+        ("wrong-doc-freq", "doc_freq mismatch"),
+        ("past-eof", "file size"),
+        ("missing-file", "cannot resolve barrel file"),
+    ],
+)
+def test_lookup_rejects_corrupt_requested_record(source, tmp_path, corruption, message):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=1)
+    manifest_path = barrel_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entry = manifest["terms"]["2"]
+    barrel_path = barrel_dir / entry["barrel"]
+
+    if corruption == "wrong-term":
+        barrel_path.write_bytes(
+            barrel_path.read_bytes().replace(b'"term_id":2', b'"term_id":3', 1)
+        )
+    elif corruption == "wrong-doc-freq":
+        entry["doc_freq"] += 1
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    elif corruption == "past-eof":
+        entry["length"] += 100
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    else:
+        barrel_path.unlink()
+
+    index = BarrelIndex.open(barrel_dir)
+    with pytest.raises(BarrelError, match=message):
+        index.get(2)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"term_id":0,"postings":[[1,1,[0]]]}\n{"term_id":0,"postings":[[2,1,[0]]]}\n',
+        b'{"term_id":1,"postings":[[1,1,[0]]]}\n{"term_id":0,"postings":[[2,1,[0]]]}\n',
+        b'{"term_id":0,"term_id":1,"postings":[[1,1,[0]]]}\n',
+    ],
+)
+def test_invalid_source_order_and_duplicate_keys_leave_no_output(tmp_path, raw):
+    source = tmp_path / "invalid.jsonl"
+    source.write_bytes(raw)
+    destination = tmp_path / "barrels"
+
+    with pytest.raises(BarrelError):
+        build_barrels(source, destination, target_bytes=TINY_TARGET)
+
+    assert not destination.exists()
+    assert list(tmp_path.glob(".barrels.staging-*")) == []
