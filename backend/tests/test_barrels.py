@@ -273,6 +273,23 @@ def test_malformed_source_does_not_publish_or_leave_staging(tmp_path):
     assert list(tmp_path.glob(".barrels.staging-*")) == []
 
 
+def test_storage_failure_does_not_publish_or_leave_staging(source, tmp_path, monkeypatch):
+    destination = tmp_path / "barrels"
+    original_open = Path.open
+
+    def fail_barrel_creation(path, *args, **kwargs):
+        if path.name.startswith("barrel-") and ".barrels.staging-" in str(path.parent):
+            raise OSError("simulated storage failure")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", fail_barrel_creation)
+    with pytest.raises(BarrelError, match="failed to build barrels"):
+        build_barrels(source, destination, target_bytes=TINY_TARGET)
+
+    assert not destination.exists()
+    assert list(tmp_path.glob(".barrels.staging-*")) == []
+
+
 def test_existing_nonempty_destination_is_unchanged(source, tmp_path):
     destination = tmp_path / "barrels"
     destination.mkdir()
