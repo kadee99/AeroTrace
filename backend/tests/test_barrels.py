@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.barrel_acceptance import verify_barrels
-from app.barrels import BarrelError, BarrelIndex, build_barrels
+from app.barrels import BarrelError, BarrelIndex, build_barrels, main
 from barrel_fixtures import (
     EXPECTED,
     LARGE_TARGET,
@@ -313,6 +313,31 @@ def test_empty_source_builds_empty_manifest_and_returns_unknowns(tmp_path):
     assert index.get(5) == []
     assert index.get_many([5, 5]) == {5: []}
     assert index.doc_freq(5) == 0
+
+
+def test_cli_builds_barrels_and_reports_manifest(source, tmp_path, capsys):
+    barrel_dir = tmp_path / "barrels"
+    result = main([
+        "--inverted-path", str(source),
+        "--barrel-dir", str(barrel_dir),
+        "--target-bytes", str(TINY_TARGET),
+    ])
+
+    assert result == 0
+    assert capsys.readouterr().out.strip() == f"barrel manifest: {barrel_dir / 'manifest.json'}"
+    assert BarrelIndex.open(barrel_dir).terms() == sorted(EXPECTED)
+
+
+def test_cli_reports_build_errors_without_traceback(tmp_path, capsys):
+    result = main([
+        "--inverted-path", str(tmp_path / "missing.jsonl"),
+        "--barrel-dir", str(tmp_path / "barrels"),
+    ])
+
+    captured = capsys.readouterr()
+    assert result == 1
+    assert captured.out == ""
+    assert captured.err.startswith("BARREL BUILD FAIL: missing inverted index:")
 
 
 @pytest.mark.parametrize(
