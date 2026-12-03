@@ -61,6 +61,33 @@ def test_build_output_is_deterministic(source, tmp_path):
     assert files_by_name(first_dir) == files_by_name(second_dir)
 
 
+def test_manifest_offsets_count_crlf_and_added_final_newline(source, tmp_path):
+    source_lines = source.read_bytes().splitlines()
+    source.write_bytes(b"\r\n".join(source_lines[:-1]) + b"\r\n" + source_lines[-1])
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=LARGE_TARGET)
+    manifest = json.loads((barrel_dir / "manifest.json").read_text(encoding="utf-8"))
+    barrel_name = manifest["terms"]["0"]["barrel"]
+    barrel_bytes = (barrel_dir / barrel_name).read_bytes()
+
+    expected_records = [line + b"\r\n" for line in source_lines[:-1]]
+    expected_records.append(source_lines[-1] + b"\n")
+    offset = 0
+    for (term_id, entry), expected_record in zip(
+        manifest["terms"].items(), expected_records
+    ):
+        assert entry["barrel"] == barrel_name
+        assert entry["offset"] == offset
+        assert entry["length"] == len(expected_record)
+        assert barrel_bytes[offset:offset + entry["length"]] == expected_record
+        assert int(term_id) in EXPECTED
+        offset += entry["length"]
+
+    assert offset == len(barrel_bytes)
+    index = BarrelIndex.open(barrel_dir)
+    assert verify_barrels(source, barrel_dir, index)["scope"] == "storage-and-reader"
+
+
 def test_get_many_deduplicates_reads_only_requested_records_once_per_barrel(
     source, tmp_path, monkeypatch
 ):
