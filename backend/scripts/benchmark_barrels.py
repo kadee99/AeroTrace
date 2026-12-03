@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import platform
 import random
 import statistics
 import subprocess
@@ -69,29 +71,37 @@ def make_workload(index_path: Path) -> dict:
     }
 
 
+def p95(samples: list[float]) -> float:
+    """Nearest-rank percentile; samples are milliseconds."""
+    return sorted(samples)[math.ceil(0.95 * len(samples)) - 1]
+
+
 def measure_queries(get, get_many, workload: dict, passes: int) -> dict:
     result = {}
     for group in GROUPS:
         queries = workload[group]
 
-        def run_once():
-            if group == "five_term":
-                for terms in queries:
-                    get_many(terms)
-            else:
-                for term in queries:
-                    get(term)
-
-        timings = []
-        for _ in range(passes):
+        if not queries:
+            raise ValueError(f"empty benchmark workload: {group}")
+        timings, first, repeated = [], [], []
+        for iteration in range(passes):
             started = time.perf_counter()
-            run_once()
+            for query in queries:
+                before = time.perf_counter()
+                if group == "five_term":
+                    get_many(query)
+                else:
+                    get(query)
+                elapsed = (time.perf_counter() - before) * 1000
+                (first if iteration == 0 else repeated).append(elapsed)
             timings.append(time.perf_counter() - started)
         median = statistics.median(timings)
         result[group] = {
             "queries": len(queries),
             "median_pass_seconds": median,
             "mean_ms_per_query": median * 1000 / len(queries),
+            "first_pass_ms": first,
+            "repeated_pass_ms": repeated,
         }
     return result
 
@@ -123,7 +133,8 @@ def child(args) -> int:
         from app.barrels import build_barrels
         started = time.perf_counter()
         build_barrels(args.inverted_path, args.barrel_dir, target_bytes=args.target_bytes)
-        print(json.dumps({"build_seconds": time.perf_counter() - started}))
+        print(json.dumps({"build_seconds": time.perf_counter() - started,
+                          "peak_rss_bytes": peak_rss_bytes()}))
         return 0
 
     if args.child == "baseline":
@@ -179,7 +190,13 @@ def aggregate(runs: list[dict]) -> dict:
         "workloads": {},
     }
     for group in GROUPS:
+        first = [v for r in runs for v in r["workloads"][group]["first_pass_ms"]]
+        repeated = [v for r in runs for v in r["workloads"][group]["repeated_pass_ms"]]
         result["workloads"][group] = {
+            "first_pass_median_ms": statistics.median(first),
+            "first_pass_p95_ms": p95(first),
+            "repeated_pass_median_ms": statistics.median(repeated) if repeated else None,
+            "repeated_pass_p95_ms": p95(repeated) if repeated else None,
             "queries": runs[0]["workloads"][group]["queries"],
             "median_pass_seconds": statistics.median(
                 r["workloads"][group]["median_pass_seconds"] for r in runs
@@ -222,6 +239,8 @@ def main(argv=None) -> int:
         return child(args)
     if args.runs < 1 or args.passes < 1 or args.target_bytes < 1:
         parser.error("--runs, --passes and --target-bytes must be positive")
+    if args.build and not args.barrel_dir:
+        parser.error("--build requires --barrel-dir")
     if not args.inverted_path.is_file():
         print(f"Inverted index not found: {args.inverted_path}", file=sys.stderr)
         return 2
@@ -238,6 +257,9 @@ def main(argv=None) -> int:
             return 2
 
     report = {
+        "environment": {"platform": platform.platform(), "python": platform.python_version(),
+                        "cache_note": "First pass per workload in a fresh process; OS cache not flushed. Not cold disk latency.",
+                        "memory_note": "Peak RSS covers the whole subprocess, including digest serialization."},
         "input": {
             "inverted_path": str(args.inverted_path),
             "inverted_sha256": source_hash,
@@ -250,6 +272,7 @@ def main(argv=None) -> int:
         "barrels": None,
     }
     print_summary("BASELINE: InvertedIndex.load", report["baseline"])
+    exit_code = 0 if report["baseline"]["digests_consistent"] else 1
 
     if args.barrel_dir:
         try:
@@ -257,6 +280,7 @@ def main(argv=None) -> int:
         except ImportError as exc:
             report["barrels"] = {"status": "NOT EXECUTED", "reason": str(exc)}
             print("\nBarrel comparison NOT EXECUTED: app.barrels is unavailable.")
+            exit_code = 1
         else:
             build_result = None
             if args.build:
@@ -267,23 +291,28 @@ def main(argv=None) -> int:
                 parser.error("No manifest.json found; use --build or provide a built barrel directory")
 
             barrels = aggregate([run_child(args, "barrels") for _ in range(args.runs)])
-            same = barrels["digests"] == report["baseline"]["digests"]
+            same = (barrels["digests"] == report["baseline"]["digests"]
+                    and barrels["digests_consistent"] and report["baseline"]["digests_consistent"])
             report["barrels"] = {
                 "status": "EXECUTED",
                 "build": build_result,
+                "manifest_bytes": (args.barrel_dir / "manifest.json").stat().st_size,
+                "barrel_count": len(list(args.barrel_dir.glob("barrel-*.jsonl"))),
+                "barrel_bytes": sum(p.stat().st_size for p in args.barrel_dir.glob("barrel-*.jsonl")),
                 "results_identical_to_baseline": same,
                 **barrels,
             }
             print_summary("BARRELS: BarrelIndex.open + get/get_many", barrels)
             print(f"  results identical to baseline: {same}")
             if not same:
-                print("  WARNING: results differ; do not compare timing results.")
+                print("  WARNING: results differ or are inconsistent; do not compare timing results.")
+                exit_code = 1
 
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(f"\nJSON report written to {args.output}")
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":
