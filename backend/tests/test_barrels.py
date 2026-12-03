@@ -8,7 +8,14 @@ import pytest
 
 from app.barrel_acceptance import verify_barrels
 from app.barrels import BarrelError, BarrelIndex, build_barrels
-from barrel_fixtures import EXPECTED, TINY_TARGET, record_sizes, write_empty_index, write_inverted_index
+from barrel_fixtures import (
+    EXPECTED,
+    LARGE_TARGET,
+    TINY_TARGET,
+    record_sizes,
+    write_empty_index,
+    write_inverted_index,
+)
 
 
 @pytest.fixture
@@ -91,6 +98,47 @@ def test_get_many_deduplicates_reads_only_requested_records_once_per_barrel(
         for term in {0, 5, 20}
     }
     assert len(reads) == 3
+
+
+def test_get_many_reads_records_in_file_order(source, tmp_path, monkeypatch):
+    barrel_dir = tmp_path / "barrels"
+    build_barrels(source, barrel_dir, target_bytes=LARGE_TARGET)
+    index = BarrelIndex.open(barrel_dir)
+    manifest = json.loads((barrel_dir / "manifest.json").read_text(encoding="utf-8"))
+    requested = [20, 0, 9]
+    seek_offsets: list[int] = []
+    original_open = Path.open
+
+    class ReadSpy:
+        def __init__(self, stream):
+            self.stream = stream
+
+        def __enter__(self):
+            self.stream.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self.stream.__exit__(*args)
+
+        def seek(self, offset):
+            seek_offsets.append(offset)
+            return self.stream.seek(offset)
+
+        def read(self, size=-1):
+            return self.stream.read(size)
+
+    def tracked_open(path, *args, **kwargs):
+        stream = original_open(path, *args, **kwargs)
+        if path.name.startswith("barrel-"):
+            return ReadSpy(stream)
+        return stream
+
+    monkeypatch.setattr(Path, "open", tracked_open)
+    result = index.get_many(requested)
+
+    assert result == {term: EXPECTED[term] for term in requested}
+    expected_offsets = sorted(manifest["terms"][str(term)]["offset"] for term in requested)
+    assert seek_offsets == expected_offsets
 
 
 def test_metadata_lookups_do_not_open_barrel_files(source, tmp_path, monkeypatch):

@@ -328,6 +328,7 @@ class BarrelIndex:
                 grouped.setdefault(entry["barrel"], []).append((term_id, entry))
 
         for entries in grouped.values():
+            entries.sort(key=lambda item: item[1]["offset"])
             name = entries[0][1]["barrel"]
             path = _safe_barrel_path(self._root, name)
             try:
