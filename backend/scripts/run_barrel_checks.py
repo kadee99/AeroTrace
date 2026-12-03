@@ -467,6 +467,9 @@ def main(argv=None) -> int:
         return 2
     with tempfile.TemporaryDirectory(prefix="barrel-checks-") as work:
         results = run_checks(mod, work, args.only)
+    if not results:
+        print("NOT EXECUTED: no checks matched the filter.", file=sys.stderr)
+        return 2
     for r in results:
         print(f"[{r.status}] {r.name}" + (f"\n        {r.detail}" if r.detail else ""))
     n = Counter(r.status for r in results)
