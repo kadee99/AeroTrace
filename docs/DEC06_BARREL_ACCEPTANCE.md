@@ -46,6 +46,17 @@ python -m app.barrel_acceptance --inverted-path ../data/indexes/milestone2-scrat
 
 The tiny 128-byte target forces multiple files on the existing synthetic fixtures; it is not the proposed production default (4 MiB). Use a new scratch destination for subsequent rebuilds. Do not overwrite existing barrel output. If the team changes the CLI contract, update the commands after review. Delete only your own scratch files when finished; do not remove real dataset directories.
 
+### Verified local synthetic run
+
+On Windows with Python 3.14.5, the fixture pipeline completed on December 4, 2026:
+
+- All three splits produced 8 documents, 27 terms, 89 postings, and 95 tokens.
+- A 128-byte target produced 16 barrels (1,668 barrel bytes) and a 2,077-byte manifest.
+- The independent `storage-and-reader` acceptance check passed; the benchmark's baseline and barrel result digests matched across three fresh processes.
+- This is a functional synthetic check only. The benchmark workload is too small to support a performance conclusion, Windows did not report peak RSS, and selective I/O was not measured by the exhaustive acceptance checker.
+
+The full ASRS corpus was not available for this run. Do not present these fixture counts or measurements as full-corpus results.
+
 ## Full dataset (local, not committed)
 
 Run the existing preprocessing/indexing pipeline against all three ASRS splits, then the original index audit in `--full` mode. Build barrels with the agreed production target in a fresh local directory. Run the independent barrel acceptance checker against those files, not synthetic substitutes. Record exact input size, number of terms/postings/tokens, barrel count and disk bytes. Run selective-read instrumentation and comparative benchmark with the same workloads, separately measured process memory, first/repeated access and platform/Python version. State any unavailable metrics rather than inventing them.
