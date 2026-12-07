@@ -124,3 +124,50 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @media(max-width:640px){.landing{display:flex;flex-direction:column;padding-top:35px}.hero{display:contents}.hero-copy{order:0;padding:0;margin-bottom:24px}.hero-copy h1{font-size:clamp(65px,13vw,88px);margin:22px 0}.hero-copy p{margin-bottom:0;max-width:480px}.hero-index{display:none}.landing>.search-section{order:1}.flight-plate{order:2;margin:30px 0 0}.flight-plate svg{max-height:220px}.topics{order:3;margin-top:26px}.topbar{padding:16px 22px}.edition{display:none}.brand{font-size:23px;gap:7px}.brand-glyph{width:29px;height:29px}.brand small{font-size:8px}.health{font-size:10px;gap:5px}.footer>div:last-child{align-items:flex-start;text-align:left}}
 @media(max-width:420px){.search-top label{font-size:11px}.modes button{font-size:11px;padding:5px 8px}.searchbox{gap:8px;padding-left:11px;min-height:60px}.searchbox>svg{width:17px;flex-shrink:0}.search-submit{min-height:46px;padding:12px 13px;gap:7px;font-size:12px}.search-submit svg{width:14px}.clear{padding:3px}.topic-grid button{font-size:12px;padding:15px 7px;gap:7px}.topic-grid button svg{width:15px}.topic-number{font-size:9px}.hit{grid-template-columns:23px minmax(0,1fr);gap:9px}.score{grid-column:2;text-align:left;font-size:13px}.score small{display:inline;margin-left:8px}.pagination{font-size:10px;gap:6px}.secondary{padding:8px;font-size:11px}.timing{font-size:14px}.results-head{gap:10px;align-items:flex-start}.report-head{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Flight sequence: finite, replayable motion. No timers or graphics dependencies. */
+.headline-line{display:block}
+.headline-line>span,.headline-line>em{display:block}
+.hero-index{align-items:center}
+.index-connector{height:1px;width:42px;background:var(--line);position:relative}
+.index-connector:after{content:"";position:absolute;right:0;top:-2px;width:5px;height:5px;border-top:1px solid var(--muted);border-right:1px solid var(--muted);transform:rotate(45deg)}
+.flight-plate{background:linear-gradient(147deg,#203547 0%,#172737 55%,#13202c 100%)}
+.replay{border:0;background:none;color:#d7dfe3;display:inline-flex;align-items:center;gap:7px;padding:3px 0;font:inherit;letter-spacing:0}
+.replay:hover{color:#fff}
+.replay:focus-visible{outline-color:var(--orange)}
+.replay-symbol{font:17px/1 Arial,sans-serif;display:inline-block;color:var(--orange)}
+.approach-trace{stroke-dasharray:1;stroke-dashoffset:0;opacity:.9}
+.topic-grid button,.search-submit,.secondary,.edition,.replay{transition:color .18s,background-color .18s,border-color .18s}
+.topic-grid button svg,.search-submit svg,.replay-symbol,.hit h3 button svg{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.topic-grid button:not(:disabled):hover svg{transform:translate(3px,3px)}
+.search-submit:not(:disabled):hover svg,.hit h3 button:hover svg{transform:translate(3px,-3px)}
+.replay:hover .replay-symbol{transform:rotate(35deg)}
+.topic-label{position:relative}
+.topic-label:after{content:"";height:1px;background:var(--accent);position:absolute;left:0;right:0;bottom:-5px;transform:scaleX(0);transform-origin:left;transition:transform .2s}
+.topic-grid button:hover .topic-label:after{transform:scaleX(1)}
+@media(prefers-reduced-motion:no-preference){
+  .headline-line{overflow:clip;overflow-clip-margin:12px}
+  .headline-line>span,.headline-line>em{animation:headline-in .8s cubic-bezier(.2,.75,.22,1) both}
+  .headline-line:nth-child(2)>em{animation-delay:.12s}
+  .hero-copy .kicker,.hero-copy p,.hero-index{animation:lift-in .65s ease both}
+  .hero-copy p{animation-delay:.18s}
+  .hero-index{animation-delay:.26s}
+  .flight-plate{animation:plate-in .95s cubic-bezier(.2,.75,.22,1) both}
+  .survey-lines{animation:survey-in 1.2s .2s ease both}
+  .approach-trace{animation:trace-in 2.35s .18s cubic-bezier(.3,.1,.18,1) both}
+  .aircraft-arrival{animation:aircraft-in 1.85s .35s cubic-bezier(.18,.75,.25,1) both}
+  .plate-annotation{animation:annotation-in .75s 1.65s ease both}
+  .results-head,.report-panel{animation:lift-in .34s ease both}
+  .hit{animation:lift-in .28s ease both}
+  .hit:nth-of-type(2){animation-delay:35ms}
+  .hit:nth-of-type(3){animation-delay:70ms}
+  .hit:nth-of-type(4){animation-delay:105ms}
+}
+@keyframes headline-in{from{opacity:.15;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lift-in{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes plate-in{from{clip-path:inset(0 0 9% 0);opacity:.45}to{clip-path:inset(0 0 0 0);opacity:1}}
+@keyframes trace-in{from{stroke-dashoffset:1;opacity:.6}to{stroke-dashoffset:0;opacity:.9}}
+@keyframes aircraft-in{from{transform:translate(-95px,48px);opacity:.35}to{transform:translate(0,0);opacity:1}}
+@keyframes survey-in{from{opacity:.05}to{opacity:.32}}
+@keyframes annotation-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.approach-trace{stroke-dashoffset:0}.aircraft-arrival{transform:none}.plate-annotation{opacity:1}.topic-grid button svg,.search-submit svg,.replay-symbol,.hit h3 button svg{transform:none!important}}
