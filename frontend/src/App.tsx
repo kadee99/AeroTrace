@@ -12,9 +12,9 @@ function complete(value: string, term: string) {
   return (last ? value.slice(0, -last.length) : value) + term + ' '
 }
 function Mark({ text, terms }: { text: string; terms: string[] }) {
-  const escaped = terms.filter(Boolean).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const escaped = terms.filter(Boolean).sort((a,b) => b.length - a.length).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   if (!escaped.length) return <>{text}</>
-  const chunks = text.split(new RegExp('(' + escaped.join('|') + ')', 'gi'))
+  const chunks = text.split(new RegExp('\\b(' + escaped.join('|') + ')\\b', 'gi'))
   return <>{chunks.map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part)}</>
 }
 function RadarArt() {
