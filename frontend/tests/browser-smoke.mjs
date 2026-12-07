@@ -1,6 +1,8 @@
 // Browser-only fixture tests: no synthetic results enter the deployed app.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const base = 'http://127.0.0.1:4178'
@@ -32,6 +34,9 @@ try {
   await page.goto(base)
   await page.getByText('API connected').waitFor()
   await page.getByRole('heading',{name:'Aviation. On record.'}).waitFor()
+  const artifactDir = process.env.BROWSER_ARTIFACTS
+  if (artifactDir) mkdirSync(artifactDir, {recursive:true})
+  const capture = async name => { if (artifactDir) await page.screenshot({path:join(artifactDir,name+'.png'),fullPage:true}) }
   const noOverflow = async label => {
     const geometry = await page.evaluate(() => ({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}))
     assert.ok(geometry.scroll <= geometry.viewport+1, label+': horizontal overflow '+JSON.stringify(geometry))
@@ -41,6 +46,7 @@ try {
     await page.setViewportSize({width,height:900})
     await noOverflow('landing '+width)
     assert.ok(await page.getByRole('combobox').isVisible())
+    if (width===1440 || width===390) await capture('landing-'+width)
   }
   await page.setViewportSize({width:1440,height:900})
   const input = page.getByRole('combobox')
@@ -60,6 +66,7 @@ try {
   for (const width of [1440,768,390,320]) {
     await page.setViewportSize({width,height:900})
     await noOverflow('results '+width)
+    if (width===1440 || width===390) await capture('results-fixture-'+width)
   }
   assert.deepEqual(errors,[])
   console.log('Browser smoke: responsive layout, keyboard autocomplete, pagination and detail passed.')
