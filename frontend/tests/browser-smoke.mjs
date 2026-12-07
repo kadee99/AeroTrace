@@ -1,0 +1,76 @@
+// Browser-only fixture tests: no synthetic results enter the deployed app.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+
+const base = 'http://127.0.0.1:4178'
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4178', '--strictPort'], { stdio: 'inherit' })
+let browser
+try {
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(base)).ok) break } catch {}
+    if (i === 59) throw new Error('Preview failed to start')
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+  browser = await chromium.launch({channel: 'chrome', headless: true})
+  const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'})
+  const errors = []
+  page.on('pageerror', error => errors.push(String(error)))
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url())
+    let body, status = 200
+    if (url.pathname === '/api/health') body = {status:'ok'}
+    else if (url.pathname === '/api/suggest') body = {suggestions:['runway','runway incursion','runway lights']}
+    else if (url.pathname === '/api/search') {
+      const pageNumber = Number(url.searchParams.get('page'))
+      body = {query:url.searchParams.get('q'),mode:url.searchParams.get('mode'),page:pageNumber,page_size:20,total:21,elapsed_ms:2.5,
+        results:Array.from({length:pageNumber===1?20:1},(_,i)=>({doc_id:(pageNumber-1)*20+i+1,acn:String(10001+(pageNumber-1)*20+i),title:'Runway incident '+((pageNumber-1)*20+i+1),snippet:'Browser test fixture: runway report.',date:'2020-01',category:'Runway',score:0.5,matched_terms:['runway']}))}
+    } else if (url.pathname === '/api/documents/21') body = {doc_id:21,acn:'10021',synopsis:'Runway incident 21',narrative_1:'Browser test fixture narrative.',metadata:{date:'202001'}}
+    else {status=404;body={detail:'Not found'}}
+    await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)})
+  })
+  await page.goto(base)
+  await page.getByText('API connected').waitFor()
+  await page.getByRole('heading',{name:'Aviation. On record.'}).waitFor()
+  const artifactDir = process.env.BROWSER_ARTIFACTS
+  if (artifactDir) mkdirSync(artifactDir, {recursive:true})
+  const capture = async name => { if (artifactDir) await page.screenshot({path:join(artifactDir,name+'.png'),fullPage:true}) }
+  const noOverflow = async label => {
+    const geometry = await page.evaluate(() => ({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}))
+    assert.ok(geometry.scroll <= geometry.viewport+1, label+': horizontal overflow '+JSON.stringify(geometry))
+    console.log(label, JSON.stringify(geometry))
+  }
+  for (const width of [1440,1024,768,640,390,320]) {
+    await page.setViewportSize({width,height:900})
+    await noOverflow('landing '+width)
+    assert.ok(await page.getByRole('combobox').isVisible())
+    if (width===1440 || width===390) await capture('landing-'+width)
+  }
+  await page.setViewportSize({width:1440,height:900})
+  const input = page.getByRole('combobox')
+  await input.fill('run')
+  await page.getByRole('option',{name:'runway',exact:true}).waitFor()
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  assert.equal(await input.inputValue(),'runway ')
+  await input.press('Enter')
+  await page.getByRole('heading',{name:'21 matching reports'}).waitFor()
+  await page.getByRole('button',{name:'Next'}).click()
+  await page.getByText('Page 2 of 2').waitFor()
+  await page.getByRole('button',{name:'Runway incident 21'}).click()
+  await page.getByText('Browser test fixture narrative.').waitFor()
+  await page.getByRole('button',{name:'Close'}).click()
+  assert.equal(await page.getByRole('region',{name:'Incident report'}).count(),0)
+  for (const width of [1440,768,390,320]) {
+    await page.setViewportSize({width,height:900})
+    await noOverflow('results '+width)
+    if (width===1440 || width===390) await capture('results-fixture-'+width)
+  }
+  assert.deepEqual(errors,[])
+  console.log('Browser smoke: responsive layout, keyboard autocomplete, pagination and detail passed.')
+} finally {
+  await browser?.close()
+  server.kill()
+}

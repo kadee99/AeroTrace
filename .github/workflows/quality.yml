@@ -29,3 +29,12 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      - run: npm run test:browser
+        env:
+          BROWSER_ARTIFACTS: /tmp/aerotrace-browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aerotrace-browser-preview
+          path: /tmp/aerotrace-browser
+          if-no-files-found: warn
