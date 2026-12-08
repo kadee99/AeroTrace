@@ -18,10 +18,24 @@ try {
   const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror', error => errors.push(String(error)))
+  let manualPosts=0, filePosts=0, jobChecks=0
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
     let body, status = 200
     if (url.pathname === '/api/health') body = {status:'ok'}
+    else if (url.pathname === '/api/documents' && route.request().method()==='POST') {
+      manualPosts++; assert.equal(route.request().postDataJSON().synopsis,'Test incident')
+      status=202;body={job_id:'manual-1',status:'queued'}
+    }
+    else if (url.pathname === '/api/documents/upload' && route.request().method()==='POST') {
+      filePosts++; assert.match(route.request().headers()['content-type'],/multipart\/form-data/)
+      status=202;body={job_id:'file-1',status:'queued'}
+    }
+    else if (url.pathname === '/api/jobs/manual-1') {
+      jobChecks++; if(jobChecks===1) {status=503;body={detail:'Temporary outage'}}
+      else body={job_id:'manual-1',status:'succeeded',doc_id:42}
+    }
+    else if (url.pathname === '/api/jobs/file-1') body={job_id:'file-1',status:'failed',error:'Invalid report'}
     else if (url.pathname === '/api/suggest') body = {suggestions:['runway','runway incursion','runway lights']}
     else if (url.pathname === '/api/search') {
       const pageNumber = Number(url.searchParams.get('page'))
@@ -79,7 +93,30 @@ try {
     await noOverflow('results '+width)
     if (width===1440 || width===390) await capture('results-fixture-'+width)
   }
+  await page.setViewportSize({width:390,height:844})
+  await page.getByRole('button',{name:'Add report'}).click()
+  const modal=page.getByRole('dialog',{name:'Add a report.'})
+  await modal.waitFor()
+  await modal.getByLabel('Synopsis').fill('Test incident')
+  await modal.getByLabel('Narrative').fill('A fixture narrative for browser testing.')
+  await noOverflow('add report mobile')
+  await capture('add-report-mobile')
+  await modal.getByRole('button',{name:'Submit for indexing'}).click()
+  await modal.getByRole('button',{name:'Check job status'}).waitFor()
+  assert.equal(manualPosts,1)
+  await modal.getByRole('button',{name:'Check job status'}).click()
+  await modal.getByText('Server confirmed document 42 is indexed.').waitFor()
+  assert.equal(manualPosts,1)
+  await modal.getByRole('button',{name:'Add another report'}).click()
+  await modal.getByRole('button',{name:'JSON / TXT file'}).click()
+  await modal.locator('input[type=file]').setInputFiles({name:'report.txt',mimeType:'text/plain',buffer:Buffer.from('fixture narrative')})
+  await modal.getByRole('button',{name:'Submit for indexing'}).click()
+  await modal.getByText('Invalid report',{exact:true}).waitFor()
+  assert.equal(filePosts,1)
+  await modal.getByRole('button',{name:'Close add report'}).click()
+  await modal.waitFor({state:'hidden'})
   assert.deepEqual(errors,[])
+  console.log('Report submission: manual, multipart, retry status without repost, failed job and mobile dialog passed.')
   console.log('Browser smoke: responsive layout, keyboard autocomplete, pagination and detail passed.')
 } finally {
   await browser?.close()
