@@ -135,7 +135,7 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
         <p className="job-id">Job: {job.job_id}</p>
         {job.status==='succeeded' && <p>Server confirmed document {job.doc_id} is indexed.</p>}
         {job.status==='failed' && <p>{job.error || 'The server reported a failed indexing job.'}</p>}
-        {pending(job) && <p>Search remains available while the job runs. You may close this panel and check back.</p>}
+        {pending(job) && <p>You may close this panel to continue browsing and check back while indexing runs.</p>}
         {error && <p className="add-error" role="alert">{error}</p>}
         <div className="add-actions">
           {pending(job) && pollPaused && <button className="secondary" onClick={()=>{setPollPaused(false);setRefresh(n=>n+1)}}>Check job status</button>}
