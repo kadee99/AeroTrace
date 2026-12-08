@@ -213,3 +213,43 @@ def test_snapshot_readers_are_independent(tmp_path):
     assert ids(old.search("engine failure")) == {1}
     assert ids(new.search("engine failure")) == {1, 2}
     assert ids(old.search("engine failure")) == {1}
+
+
+@pytest.mark.parametrize("term_count", range(1, 6))
+def test_intersection_matches_independent_set_oracle(term_count):
+    import random
+    rng = random.Random(2026 + term_count)
+    for _ in range(80):
+        sets = [set(rng.sample(range(1, 300), rng.randrange(0, 300)))
+                for _ in range(term_count)]
+        lists = [[(doc_id, 1, [i]) for doc_id in sorted(members)]
+                 for i, members in enumerate(sets)]
+        actual = list(intersect_sorted(lists))
+        assert [doc_id for doc_id, _ in actual] == sorted(set.intersection(*sets))
+        for doc_id, hits in actual:
+            assert len(hits) == term_count
+            assert all(row[0] == doc_id for row in hits)
+            assert sorted(row[2][0] for row in hits) == list(range(term_count))
+
+
+def test_randomized_exact_query_and_paging_against_brute_force(tmp_path):
+    import random
+    rng = random.Random(250)
+    vocabulary = ["runway", "and", "a", "engine", "failure", "weather", "pressure"]
+    docs = {i: (" ".join(rng.choices(vocabulary, k=rng.randint(4, 30))),
+                "202001", "Weather") for i in range(1, 81)}
+    engine = make_engine(tmp_path, docs)
+    for _ in range(25):
+        words = rng.sample(vocabulary, rng.randint(1, 5))
+        query = " ".join(words)
+        expected = {i for i, (text, _, _) in docs.items()
+                    if set(words) <= set(text.split())}
+        result = engine.search(query, page_size=100)
+        assert result["total"] == len(expected)
+        assert ids(result) == expected
+        ordered = [(row["score"], -row["doc_id"]) for row in result["results"]]
+        assert ordered == sorted(ordered, reverse=True)
+        pages = [engine.search(query, page=p, page_size=7)
+                 for p in range(1, (len(expected) + 6) // 7 + 2)]
+        assert all(p["total"] == len(expected) for p in pages)
+        assert [row for p in pages for row in p["results"]] == result["results"]

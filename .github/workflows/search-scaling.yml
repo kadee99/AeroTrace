@@ -1,0 +1,29 @@
+name: Search scaling
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/app/search_engine.py'
+      - 'backend/app/barrels.py'
+      - 'backend/scripts/benchmark_search.py'
+      - 'backend/tests/test_benchmark_search.py'
+      - '.github/workflows/search-scaling.yml'
+
+jobs:
+  synthetic-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python scripts/benchmark_search.py --sizes 1000 10000 47723 --passes 3 --output /tmp/aerotrace-search-scaling.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-search-scaling
+          path: /tmp/aerotrace-search-scaling.json

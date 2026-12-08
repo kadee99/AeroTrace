@@ -9,6 +9,7 @@ import heapq
 import math
 import re
 from bisect import bisect_left
+from operator import itemgetter
 from time import perf_counter
 from typing import Callable, Iterable, Iterator, Protocol
 
@@ -50,13 +51,19 @@ def intersect_sorted(lists: list[list[Posting]]) -> Iterator[tuple[int, list[Pos
     """
     if not lists or any(not rows for rows in lists):
         return
+    if len(lists) == 1:
+        for row in lists[0]:
+            yield row[0], [row]
+        return
     ordered = sorted(lists, key=len)
-    cursors = [0] * len(ordered)
+    others = ordered[1:]
+    doc_key = itemgetter(0)
+    cursors = [0] * len(others)
     for anchor in ordered[0]:
         doc_id = anchor[0]
         hits = [anchor]
-        for i, rows in enumerate(ordered[1:], 1):
-            pos = bisect_left(rows, doc_id, lo=cursors[i], key=lambda row: row[0])
+        for i, rows in enumerate(others):
+            pos = bisect_left(rows, doc_id, lo=cursors[i], key=doc_key)
             cursors[i] = pos
             if pos == len(rows):
                 return
