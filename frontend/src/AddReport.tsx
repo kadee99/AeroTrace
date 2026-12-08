@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowRight, CheckCircle2, CircleAlert, FileText, Upload, X } from 'lucide-react'
+import * as api from './api'
+import type { Job } from './api'
+
+type InputMode = 'manual' | 'file'
+const describe = (err: unknown) => err instanceof Error ? err.message : 'Request failed.'
+const pending = (job: Job | null) => job?.status === 'queued' || job?.status === 'running'
+
+export default function AddReport({ onSearch }: { onSearch: (query: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const controller = useRef<AbortController | null>(null)
+  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<InputMode>('manual')
+  const [synopsis, setSynopsis] = useState('')
+  const [narrative, setNarrative] = useState('')
+  const [date, setDate] = useState('')
+  const [category, setCategory] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [job, setJob] = useState<Job | null>(null)
+  const [error, setError] = useState('')
+  const [uncertain, setUncertain] = useState(false)
+  const [pollPaused, setPollPaused] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  const [hint, setHint] = useState('')
+  const locked = busy || pending(job) || uncertain
+
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal()
+    if (!open && dialog.current?.open) dialog.current.close()
+  }, [open])
+  useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    if (!job || !pending(job) || pollPaused) return
+    const id = job.job_id
+    const abort = new AbortController()
+    let timer: number | undefined
+    let stopped = false
+    const started = Date.now()
+    async function poll() {
+      try {
+        const next = await api.getJob(id, abort.signal)
+        if (stopped) return
+        setJob(next); setError('')
+        if (pending(next)) {
+          if (Date.now() - started >= 75000) {
+            setPollPaused(true)
+            setError('Still waiting for the server. Check status again; do not upload another copy.')
+          } else timer = window.setTimeout(poll, 1000)
+        }
+      } catch (err) {
+        if (!stopped) { setError(describe(err) + ' The original job may still be running.'); setPollPaused(true) }
+      }
+    }
+    timer = window.setTimeout(poll, 900)
+    return () => { stopped = true; abort.abort(); window.clearTimeout(timer) }
+  }, [job?.job_id, job?.status, pollPaused, refresh])
+
+  function close() {
+    setOpen(false)
+    requestAnimationFrame(() => trigger.current?.focus())
+  }
+  function reset() {
+    if (busy || pending(job)) return
+    setJob(null); setError(''); setUncertain(false); setPollPaused(false)
+    setSynopsis(''); setNarrative(''); setDate(''); setCategory(''); setFile(null); setHint('')
+  }
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (locked || job) return
+    if (mode === 'manual' && (!synopsis.trim() || !narrative.trim())) {
+      setError('Enter a synopsis and a meaningful narrative.'); return
+    }
+    if (mode === 'file' && (!file || !/\.(json|txt)$/i.test(file.name) || file.size === 0 || file.size > api.MAX_UPLOAD_BYTES)) {
+      setError('Choose a nonempty JSON or TXT file no larger than 1 MiB.'); return
+    }
+    const abort = new AbortController()
+    controller.current = abort
+    setBusy(true); setError(''); setHint(mode === 'manual' ? synopsis.trim().slice(0, 100) : '')
+    try {
+      const result = mode === 'manual'
+        ? await api.submitManual({synopsis:synopsis.trim(), narrative:narrative.trim(),
+            date:date || null, category:category.trim() || null}, abort.signal)
+        : await api.uploadReport(file!,abort.signal)
+      if (!abort.signal.aborted) { setJob(result); setPollPaused(false) }
+    } catch (err) {
+      if (!abort.signal.aborted) {
+        setError(describe(err)); setUncertain(true)
+      }
+    } finally { if (!abort.signal.aborted) setBusy(false) }
+  }
+  const statusLabel = job?.status === 'succeeded' ? 'Indexed successfully'
+    : job?.status === 'failed' ? 'Indexing failed' : job?.status === 'running' ? 'Indexing report' : 'Waiting in queue'
+
+  return <>
+    <button ref={trigger} className="add-trigger" type="button" onClick={() => setOpen(true)}>
+      <span aria-hidden="true">+</span> Add report
+      {pending(job) && <i className="job-indicator" aria-label="Indexing in progress"/>}
+    </button>
+    <dialog ref={dialog} className="add-dialog" aria-labelledby="add-title" onCancel={e => {e.preventDefault();close()}}>
+      <div className="add-heading"><div><div className="section-label">ARCHIVE / CONTRIBUTION</div>
+        <h2 id="add-title">Add a report.</h2><p>Index new content in the search archive.</p></div>
+        <button type="button" className="secondary" onClick={close} aria-label="Close add report"><X size={19}/></button>
+      </div>
+      {!job && <>
+        <div className="add-modes" role="group" aria-label="Report input format">
+          <button type="button" aria-pressed={mode==='manual'} disabled={locked} onClick={() => {setMode('manual');setError('')}}><FileText size={18}/> Manual entry</button>
+          <button type="button" aria-pressed={mode==='file'} disabled={locked} onClick={() => {setMode('file');setError('')}}><Upload size={18}/> JSON / TXT file</button>
+        </div>
+        <form className="add-form" onSubmit={submit}>
+          <fieldset disabled={locked}>
+            {mode === 'manual' ? <>
+              <label>Synopsis<input value={synopsis} onChange={e=>setSynopsis(e.target.value)} maxLength={300} required placeholder="Short description of the incident"/></label>
+              <label>Narrative<textarea value={narrative} onChange={e=>setNarrative(e.target.value)} required maxLength={20000} rows={5} placeholder="Describe the event and relevant circumstances."/></label>
+              <div className="add-fields"><label>Incident month (optional)<input type="month" min="1976-01" max="2100-12" value={date} onChange={e=>setDate(e.target.value)}/></label>
+              <label>Category (optional)<input value={category} maxLength={120} onChange={e=>setCategory(e.target.value)} placeholder="e.g. Weather"/></label></div>
+            </> : <div className="file-area"><Upload size={28}/><label>Choose a report file<input type="file" accept=".json,.txt,application/json,text/plain" onChange={e=>setFile(e.target.files?.[0]??null)} required/></label><p>Original ASRS JSON record or UTF-8 plain text. Maximum 1 MiB.</p></div>}
+          </fieldset>
+          <p className="add-notice">Only submit non-sensitive material you are authorized to share. Local additions are not official NASA reports.</p>
+          {error && <p className="add-error" role="alert"><CircleAlert size={17}/>{error}</p>}
+          {uncertain && <p className="add-notice">No job receipt was confirmed. Check the original request with the archive operator before trying again.</p>}
+          <div className="add-actions">
+            {uncertain ? <button type="button" className="secondary" onClick={reset}>Clear after checking</button> : <button className="search-submit" type="submit" disabled={locked}>{busy?'Submitting…':'Submit for indexing'}<ArrowRight size={18}/></button>}
+          </div>
+        </form>
+      </>}
+      {job && <div className="job-card" role="status">
+        <div className="section-label">INDEXING JOB</div>
+        <h3>{job.status==='succeeded'?<CheckCircle2 size={23}/>:job.status==='failed'?<CircleAlert size={23}/>:<span className="loader"/>}{statusLabel}</h3>
+        <div className="job-steps" aria-label="Indexing stages">
+          <span className="done">01 / Received</span><span className={job.status!=='queued'?'done':''}>02 / Indexing</span><span className={job.status==='succeeded'?'done':''}>03 / Searchable</span>
+        </div>
+        <p className="job-id">Job: {job.job_id}</p>
+        {job.status==='succeeded' && <p>Server confirmed document {job.doc_id} is indexed.</p>}
+        {job.status==='failed' && <p>{job.error || 'The server reported a failed indexing job.'}</p>}
+        {pending(job) && <p>Search remains available while the job runs. You may close this panel and check back.</p>}
+        {error && <p className="add-error" role="alert">{error}</p>}
+        <div className="add-actions">
+          {pending(job) && pollPaused && <button className="secondary" onClick={()=>{setPollPaused(false);setRefresh(n=>n+1)}}>Check job status</button>}
+          {!pending(job) && <button className="secondary" onClick={reset}>Add another report</button>}
+          {job.status==='succeeded' && hint && <button className="search-submit" onClick={()=>{setOpen(false);onSearch(hint)}}>Search the archive<ArrowRight size={18}/></button>}
+          {job.status==='succeeded' && !hint && <button className="secondary" onClick={close}>Return to archive</button>}
+        </div>
+      </div>}
+    </dialog>
+  </>
+}
