@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, CircleAlert, FileText, Search, X } from 'lucide-react'
 import * as api from './api'
+import AddReport from './AddReport'
 import type { Detail, Hit, Mode, SearchResponse } from './api'
 
 const TOPICS = ['Runway incursion', 'Engine failure', 'Approach deviation', 'Loss of separation']
@@ -173,7 +174,7 @@ export default function App() {
   return <div className="site">
     <header className="topbar">
       <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><svg viewBox="0 0 42 42" fill="none"><path d="M4 33L20 6L38 33H30L20 16L11 33Z" fill="currentColor"/><path d="M3 33H39" stroke="currentColor" strokeWidth="2"/></svg></span><span>AeroTrace<span className="brand-dot">.</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
-      <div className="top-right"><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><span className="health"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline' : 'Connecting'}</span></div>
+      <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><span className="health"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline' : 'Connecting'}</span></div>
     </header>
     <main className={submitted ? 'workspace' : 'landing'}>
       {!submitted && <div className="hero"><div className="hero-copy"><div className="kicker"><span/> THE AVIATION SAFETY RECORD</div><h1><span className="headline-line"><span>Aviation.</span></span><span className="headline-line"><em>On record.</em></span></h1><p>Explore reported incidents, operational hazards and the circumstances behind them. Search the NASA Aviation Safety Reporting System archive.</p><div className="hero-index"><span>01 — SEARCH</span><span className="index-connector" aria-hidden="true"/><span>02 — INVESTIGATE</span></div></div><FlightPlate/></div>}

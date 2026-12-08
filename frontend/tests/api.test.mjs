@@ -51,3 +51,39 @@ test('detail cannot silently substitute another report', () => withFetch(() => r
 test('health checks response rather than merely HTTP status', () => withFetch(() => response({status:'broken'}), async () => {
   await assert.rejects(api.health(signal), /unavailable/)
 }))
+
+test('manual submission uses the proposed JSON contract and never invents a receipt', () => withFetch((path, options) => {
+  assert.equal(path,'/api/documents')
+  assert.equal(options.method,'POST')
+  assert.equal(options.headers['Content-Type'],'application/json')
+  assert.equal(JSON.parse(options.body).narrative,'Test narrative')
+  return response({job_id:'job-1',status:'queued'},202)
+}, async () => assert.deepEqual(await api.submitManual({synopsis:'Test',narrative:'Test narrative',date:null,category:null},signal),{job_id:'job-1',status:'queued'})))
+
+test('upload uses multipart without manually setting a boundary', () => withFetch((path, options) => {
+  assert.equal(path,'/api/documents/upload')
+  assert.equal(options.method,'POST')
+  assert.equal(options.headers['Content-Type'],undefined)
+  assert.equal(options.body.get('file').name,'report.txt')
+  return response({job_id:'job-2',status:'queued'},202)
+}, async () => assert.equal((await api.uploadReport(new File(['report'],'report.txt'),signal)).job_id,'job-2')))
+
+test('invalid uploads are rejected before any request', () => withFetch(() => { throw Error('unexpected request') }, async () => {
+  for (const file of [new File(['x'],'report.exe'),new File([],'empty.json'),new File([new Uint8Array(1048577)],'large.txt')]) {
+    await assert.rejects(api.uploadReport(file,signal),/JSON or TXT/)
+  }
+}))
+
+test('job success must include the committed document ID', () => withFetch(() => response({job_id:'job-1',status:'succeeded'}), async () => {
+  await assert.rejects(api.getJob('job-1',signal),/incompatible job/)
+}))
+
+test('job polling rejects a mismatched receipt', () => withFetch(() => response({job_id:'other',status:'running'}), async () => {
+  await assert.rejects(api.getJob('job-1',signal),/incompatible job/)
+}))
+
+test('job status preserves server-confirmed success', () => withFetch((path,options) => {
+  assert.equal(path,'/api/jobs/job-1')
+  assert.equal(options.signal,signal)
+  return response({job_id:'job-1',status:'succeeded',doc_id:42})
+}, async () => assert.deepEqual(await api.getJob('job-1',signal),{job_id:'job-1',status:'succeeded',doc_id:42})))

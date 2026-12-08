@@ -171,3 +171,43 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @keyframes survey-in{from{opacity:.05}to{opacity:.32}}
 @keyframes annotation-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.approach-trace{stroke-dashoffset:0}.aircraft-arrival{transform:none}.plate-annotation{opacity:1}.topic-grid button svg,.search-submit svg,.replay-symbol,.hit h3 button svg{transform:none!important}}
+
+/* Contribution workspace, aligned with the archive's editorial identity. */
+.add-trigger{display:inline-flex;align-items:center;gap:7px;background:none;border:1px solid var(--ink);padding:8px 12px;white-space:nowrap;font-size:12px;font-weight:700}
+.add-trigger>span{color:var(--accent);font-size:20px;line-height:1}
+.add-trigger:hover{background:var(--ink);color:var(--white)}
+.job-indicator{width:7px;height:7px;background:var(--orange);border-radius:50%}
+.add-dialog{width:min(670px,calc(100% - 28px));max-height:calc(100dvh - 30px);margin:auto;padding:clamp(17px,4vw,34px);border:1px solid #8e989d;background:var(--paper);color:var(--ink);overflow:auto;box-shadow:0 22px 80px #13202c38}
+.add-dialog::backdrop{background:#13202c99;backdrop-filter:blur(3px)}
+.add-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:17px}
+.add-heading h2{margin:8px 0;font:italic 400 clamp(32px,6vw,52px)/1 Georgia,serif;letter-spacing:-.05em}
+.add-heading p{font-size:13px;color:var(--muted);margin:0}
+.add-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
+.add-modes button{background:transparent;border:1px solid var(--line);padding:13px 10px;display:flex;align-items:center;gap:9px;justify-content:center;font-size:13px;font-weight:700}
+.add-modes button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--white)}
+.add-form fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:16px}
+.add-form label{display:grid;gap:7px;font-size:12px;font-weight:700;min-width:0}
+.add-form input,.add-form textarea{width:100%;min-width:0;border:1px solid #a8afae;background:var(--white);color:var(--ink);padding:12px;font:400 14px/1.5 Arial,sans-serif;border-radius:0}
+.add-form textarea{resize:vertical;min-height:110px}
+.add-form textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.add-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.file-area{border:1px dashed #8e989d;padding:24px;display:grid;gap:10px;background:var(--white)}
+.file-area>svg{color:var(--accent)}
+.file-area p,.add-notice{font-size:12px;line-height:1.55;color:var(--muted)}
+.file-area p{margin:0}
+.add-notice{margin:16px 0}
+.add-error{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--accent);overflow-wrap:anywhere}
+.add-error svg{flex-shrink:0}
+.add-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+.add-actions .search-submit{min-height:44px;padding:12px 17px;gap:12px;font-size:13px}
+.job-card{margin-top:22px;padding:22px;background:var(--white);border:1px solid var(--line);overflow-wrap:anywhere}
+.job-card h3{display:flex;align-items:center;gap:12px;font-size:24px;margin:12px 0 18px;letter-spacing:-.04em}
+.job-card h3 svg{color:var(--accent)}
+.job-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 0}
+.job-steps span{border-top:3px solid var(--line);padding:8px 0;color:var(--muted);font:10px/1.4 var(--mono)}
+.job-steps span.done{border-color:var(--accent);color:var(--ink)}
+.job-card p{font-size:13px;line-height:1.55}
+.job-card .job-id{font:11px/1.5 var(--mono);color:var(--muted)}
+@media(max-width:700px){.top-right{gap:10px}.top-right .edition{display:none}}
+@media(max-width:480px){.topbar{flex-wrap:wrap;gap:12px}.top-right{margin-left:auto}.add-trigger{padding:6px 8px;font-size:11px}.add-fields{grid-template-columns:1fr}.add-modes button{font-size:11px}.job-card{padding:14px}.add-dialog{padding:17px}}
+@media(prefers-reduced-motion:no-preference){.add-dialog[open]{animation:lift-in .26s ease both}}

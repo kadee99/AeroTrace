@@ -28,8 +28,8 @@ function isHit(v: unknown): v is Hit {
     finite(v.score) && stringList(v.matched_terms)
 }
 
-async function json(path: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetch(path, { signal, headers: { Accept: 'application/json' } })
+async function json(path: string, signal: AbortSignal, init: RequestInit = {}): Promise<unknown> {
+  const response = await fetch(path, { ...init, signal, headers: { Accept: 'application/json', ...init.headers } })
   if (!response.ok) {
     if (response.status === 404 || response.status === 503) throw new Error('This service is not available yet.')
     if (response.status === 422 || response.status === 400) throw new Error('The request was not accepted. Check your input.')
@@ -71,4 +71,40 @@ export async function detail(id: number, signal: AbortSignal): Promise<Detail> {
   }
   if (object(v.metadata)) result.metadata = v.metadata
   return result
+}
+
+export type ManualReport = { synopsis: string; narrative: string; date: string | null; category: string | null }
+export type Job = { job_id: string; status: 'queued' | 'running' | 'succeeded' | 'failed'; doc_id?: number; error?: string }
+export const MAX_UPLOAD_BYTES = 1024 * 1024
+
+function decodeJob(v: unknown, expectedId?: string): Job {
+  if (!object(v) || !text(v.job_id) || !/^[a-zA-Z0-9_-]{1,128}$/.test(v.job_id) ||
+      (expectedId !== undefined && v.job_id !== expectedId) ||
+      (v.status !== 'queued' && v.status !== 'running' && v.status !== 'succeeded' && v.status !== 'failed') ||
+      (v.status === 'succeeded' && !integer(v.doc_id))) {
+    throw new Error('Indexing returned an incompatible job response. Do not resubmit until the original request is checked.')
+  }
+  return { job_id: v.job_id, status: v.status,
+    ...(integer(v.doc_id) ? {doc_id: v.doc_id} : {}),
+    ...(text(v.error) ? {error: v.error.slice(0,500)} : {}) }
+}
+
+export async function submitManual(report: ManualReport, signal: AbortSignal): Promise<Job> {
+  return decodeJob(await json('/api/documents', signal, {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(report)
+  }))
+}
+
+export async function uploadReport(file: File, signal: AbortSignal): Promise<Job> {
+  if (!/\.(json|txt)$/i.test(file.name) || !file.size || file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('Choose a nonempty JSON or TXT file no larger than 1 MiB.')
+  }
+  const form = new FormData()
+  form.append('file', file)
+  return decodeJob(await json('/api/documents/upload', signal, {method:'POST',body:form}))
+}
+
+export async function getJob(id: string, signal: AbortSignal): Promise<Job> {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error('Invalid job identifier.')
+  return decodeJob(await json('/api/jobs/' + encodeURIComponent(id),signal),id)
 }
