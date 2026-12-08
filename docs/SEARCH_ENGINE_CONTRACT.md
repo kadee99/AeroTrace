@@ -76,3 +76,36 @@ After #33, connect the actual catalog and final normalizer. After #34, test
 real generation updates. Coordinate semantic mode, optional filters and
 the API in separate increments. Final performance and relevance evidence
 must use the rebuilt full corpus, not these fixtures.
+
+## Search scaling and independent correctness checks
+
+The exact intersection has a dedicated single-list path; multi-list traversal
+reuses its document-ID key and other-list references instead of allocating a
+slice and lambda for every candidate. The algorithm and ranking weights are
+unchanged. Randomized tests compare 1–5 sorted posting intersections against
+set intersection and full paginated searches against a brute-force text oracle.
+
+From backend, run:
+
+```sh
+python scripts/benchmark_search.py --sizes 1000 10000 47723 --passes 3 --output search-scaling.json
+```
+
+The tool writes actual disk barrels from a deterministic **synthetic** dense
+common-term fixture. It tests single common/rare, 2–5 term broad matches,
+selective five-term matches, disjoint terms and missing terms. Each scale
+runs in a fresh query subprocess; build allocations are excluded from its
+peak RSS. Every timed result must agree with independent expected counts,
+valid result membership, stable ordering and repeatable ranked page digests.
+It records individual timings, median, nearest-rank p95, maximum, snapshot
+open time, platform and query process high-water RSS (where supported).
+Three samples are a smoke measurement, not a robust tail-latency estimate;
+the OS cache is not flushed.
+
+This stress workload has a tiny vocabulary and short generated reports with
+generated metadata. It is **not** evidence for the real ASRS dataset, actual
+catalog, semantic vectors, deployment, network/UI latency, or the full RAM
+requirement. No synthetic data enters the deployed application. Re-run with
+the production snapshot and actual document catalog after #33/#34 using a
+representative, independently checked workload. Do not infer real-corpus
+pass/fail from these synthetic numbers.
