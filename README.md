@@ -1,18 +1,18 @@
 # AeroTrace — Aviation Safety Report Search Engine
 
-A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace will explore NASA Aviation Safety Reporting System incident narratives through custom, file-based search indexes and a premium aviation-inspired interface.
+A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace is designed to explore NASA Aviation Safety Reporting System incident narratives through custom, file-based search indexes and a premium aviation-inspired interface.
 
-**Current state:** First-milestone preprocessing, lexicon, forward index and inverted index are integrated; independent validation is available. Disk barrel construction and selective reads are implemented on the issue #5 feature branch. Search/ranking, semantic matching, autocomplete, and upload are planned; the frontend remains a visual preview.
+**Current state:** Preprocessing, lexicon, forward/inverted indexes, disk barrels, exact retrieval and ranking are implemented. The frontend includes search, report detail, autocomplete and submission flows against the proposed API contract. The backend currently exposes health only; the final corpus/catalog, live API, semantic search, Trie and ingestion integration remain pending. Synthetic scaling and mocked browser tests are not full-system performance evidence.
 
-## Group members and proposed ownership
+## Group members and agreed primary ownership
 
-| Name | CMS ID | Proposed primary responsibility |
+| Name | CMS ID | Primary responsibility |
 | --- | --- | --- |
 | **Kareem Azzam** | **534345** | Project lead; system decisions, ranking, main UI and UX, integration, performance review |
 | **Muhammad Ali Hassan** | **541905** | Dataset validation, lexicon, forward and inverted indexes, autocomplete |
 | **Umayrah Masood Malik** | **553742** | Barrels, FastAPI search endpoints, semantic matching, document addition, deployment |
 
-**This is a proposed distribution for the team's discussion, not a final assignment.** All three members may suggest changes; we will agree on a fair division before feature development. Everyone will test and understand their own implementation.
+The final milestone responsibilities and deadlines are tracked in [issue #11](https://github.com/kadee99/AeroTrace/issues/11). Each member tests and understands their own implementation.
 
 ## Dataset
 
@@ -22,7 +22,7 @@ The uploader declares Apache-2.0; attribute NASA ASRS and the uploader and respe
 
 ## Local setup
 
-Requirements: Python 3.11+, Node 20+, Git, VS Code.
+Requirements: Python 3.12 and Node 22 recommended (the CI versions), Git.
 
 ### Backend (terminal 1)
 
@@ -31,10 +31,10 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
-Check http://127.0.0.1:8000/api/health . Search is **not yet implemented**.
+Check http://127.0.0.1:8000/api/health . This confirms process connectivity only; search routes are not yet integrated.
 
 ### Frontend (terminal 2)
 
@@ -44,7 +44,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 . The homepage is a non-searching **design preview** until backend integration.
+Open http://localhost:5173 . The frontend sends actual API requests, but displays an unavailable-service message until the required routes are connected. On Windows, if npm's Vite launcher fails in a directory containing an ampersand, run `node node_modules\vite\bin\vite.js` from frontend instead.
 
 ### Tests
 ```powershell
@@ -52,8 +52,22 @@ cd backend
 python -m pytest -q
 ```
 
+In a separate terminal from the repository root:
+
+```powershell
+cd frontend
+npm install
+npm run build
+npm run test:browser
+```
+
+The browser suite requires installed Google Chrome and mocks API responses. For actual API validation, follow the [release acceptance guide](docs/RELEASE_ACCEPTANCE.md).
+
 ## Documentation
 
+- [Final release acceptance guide](docs/RELEASE_ACCEPTANCE.md)
+- [Search engine contract and scaling](docs/SEARCH_ENGINE_CONTRACT.md)
+- [Frontend API handoff](docs/SEARCH_UI_HANDOFF.md)
 - [Team collaboration workflow](CONTRIBUTING.md)
 - [System architecture and index contracts](docs/ARCHITECTURE.md)
 - [Milestone plan](docs/ROADMAP.md)
