@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { measureCompletion } from './completion-timing.mjs'
 
 const base = 'http://127.0.0.1:4178'
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4178', '--strictPort'], { stdio: 'inherit' })
@@ -93,10 +94,17 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'})
   assert.equal(await trace.evaluate(el => getComputedStyle(el).animationName), 'none')
   assert.equal(await ambient.evaluate(el => getComputedStyle(el).animationName), 'none')
+  await page.getByRole('button',{name:'Motion disabled by system preference'}).waitFor()
   assert.ok(await page.getByRole('button',{name:'Motion disabled by system preference'}).isDisabled())
   console.log('Ambient flight: actual movement, bounds, pause/resume and reduced-motion passed.')
   console.log('Flight sequence: replay, finite animation and reduced-motion checks passed.')
+  const sample = await measureCompletion(page,'run')
+  assert.equal(sample.error,undefined)
+  assert.equal(sample.suggestions.length,3)
+  assert.ok(sample.elapsed_ms>=0)
+  console.log('Completion timing probe: fixture measurement captured; not production evidence.')
   const input = page.getByRole('combobox')
+  await input.fill('')
   await input.fill('run')
   await page.getByRole('option',{name:'runway',exact:true}).waitFor()
   await input.fill('engine run')
