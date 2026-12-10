@@ -35,12 +35,12 @@ labelled illustrative. No third-party font requests or new dependencies.
 
 ## Ambient illustration and live autocomplete acceptance
 
-The landing illustration contains a continuous CSS aircraft orbit, traveling
-highlight, survey sweep and beacon. It is illustrative, not live flight
-tracking. Pause/resume is user-controlled, hidden tabs pause the ambient
-motion, and reduced-motion preferences disable the sequence. The browser
-suite checks actual aircraft movement and bounds, pause/resume and static
-reduced-motion mode. No extra runtime package or external asset is used.
+The landing illustration is an original perspective dusk approach scene.
+Layered clouds, aircraft banking and bobbing, advancing runway lights and a
+beacon create continuous CSS/SVG motion. It is illustrative, not live flight
+tracking. Pause/resume is user-controlled, hidden tabs pause scene motion,
+and reduced-motion preferences disable animation. The browser suite checks
+actual aircraft and runway motion, replay, pause/resume and reduced-motion mode. No extra runtime package or external asset is used.
 
 The header connectivity indicator can be clicked to recheck API health; it
 does not certify that the search index is ready.
@@ -62,3 +62,7 @@ The probe is exercised against the browser fixture in CI, without asserting
 mocked latency as a production result. Actual data testing remains pending.
 Keep the resulting evidence with the release records rather than committing
 generated benchmark outputs to source.
+
+The logo and favicon share an original AT-inspired wing/flight-trail monogram.
+The UI explicitly distinguishes missing/unavailable search service (404/503)
+from a successful exact search returning no reports.
