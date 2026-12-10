@@ -237,3 +237,9 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @keyframes wing-glow{0%,100%{opacity:.55}50%{opacity:1}}
 @media(max-width:640px){.cloud-film .plate-top,.cloud-film figcaption{padding:11px 13px}.cloud-film .film-frame{aspect-ratio:640/430}.cloud-film .flight-drawing{max-height:none}}
 @media(max-width:420px){.plate-controls{gap:8px}.motion-control{padding-left:7px}.plate-top{gap:6px}.cloud-film .plate-top{font-size:8px}.cloud-film figcaption{font-size:8px}.cloud-film figcaption b{font-size:11px}}
+
+/* AeroTrace monogram */
+.brand-glyph{width:44px;height:44px;flex-shrink:0}
+.brand-glyph svg{transition:transform .22s ease}
+@media(prefers-reduced-motion:no-preference){.brand:hover .brand-glyph svg{transform:translateY(-2px)}}
+@media(max-width:640px){.brand-glyph{width:36px;height:36px}}
