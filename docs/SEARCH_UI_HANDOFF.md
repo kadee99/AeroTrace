@@ -35,12 +35,13 @@ labelled illustrative. No third-party font requests or new dependencies.
 
 ## Ambient illustration and live autocomplete acceptance
 
-The landing illustration contains a continuous CSS aircraft orbit, traveling
-highlight, survey sweep and beacon. It is illustrative, not live flight
-tracking. Pause/resume is user-controlled, hidden tabs pause the ambient
-motion, and reduced-motion preferences disable the sequence. The browser
-suite checks actual aircraft movement and bounds, pause/resume and static
-reduced-motion mode. No extra runtime package or external asset is used.
+The landing illustration is an original SVG scene of a passenger jet above
+a dusk cloudscape. Three repeating cloud banks move independently at different
+speeds; the aircraft gently banks and drifts. It is illustrative, not live
+flight tracking. Pause/resume and replay are user-controlled, hidden tabs
+pause the scene, and reduced-motion preferences disable motion. Browser
+checks exercise the movement of multiple layers, frame bounds, replay and
+pause/resume. No extra runtime package or external asset is used.
 
 The header connectivity indicator can be clicked to recheck API health; it
 does not certify that the search index is ready.

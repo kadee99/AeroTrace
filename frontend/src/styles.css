@@ -136,7 +136,6 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 .replay:hover{color:#fff}
 .replay:focus-visible{outline-color:var(--orange)}
 .replay-symbol{font:17px/1 Arial,sans-serif;display:inline-block;color:var(--orange)}
-.approach-trace{stroke-dasharray:1;stroke-dashoffset:0;opacity:.9}
 .topic-grid button,.search-submit,.secondary,.edition,.replay{transition:color .18s,background-color .18s,border-color .18s}
 .topic-grid button svg,.search-submit svg,.replay-symbol,.hit h3 button svg{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 .topic-grid button:not(:disabled):hover svg{transform:translate(3px,3px)}
@@ -153,10 +152,6 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
   .hero-copy p{animation-delay:.18s}
   .hero-index{animation-delay:.26s}
   .flight-plate{animation:plate-in .95s cubic-bezier(.2,.75,.22,1) both}
-  .survey-lines{animation:survey-in 1.2s .2s ease both}
-  .approach-trace{animation:trace-in 2.35s .18s cubic-bezier(.3,.1,.18,1) both}
-  .aircraft-arrival{animation:aircraft-in 1.85s .35s cubic-bezier(.18,.75,.25,1) both}
-  .plate-annotation{animation:annotation-in .75s 1.65s ease both}
   .results-head,.report-panel{animation:lift-in .34s ease both}
   .hit{animation:lift-in .28s ease both}
   .hit:nth-of-type(2){animation-delay:35ms}
@@ -166,11 +161,7 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @keyframes headline-in{from{opacity:.15;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
 @keyframes lift-in{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes plate-in{from{clip-path:inset(0 0 9% 0);opacity:.45}to{clip-path:inset(0 0 0 0);opacity:1}}
-@keyframes trace-in{from{stroke-dashoffset:1;opacity:.6}to{stroke-dashoffset:0;opacity:.9}}
-@keyframes aircraft-in{from{transform:translate(-95px,48px);opacity:.35}to{transform:translate(0,0);opacity:1}}
-@keyframes survey-in{from{opacity:.05}to{opacity:.32}}
-@keyframes annotation-in{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.approach-trace{stroke-dashoffset:0}.aircraft-arrival{transform:none}.plate-annotation{opacity:1}.topic-grid button svg,.search-submit svg,.replay-symbol,.hit h3 button svg{transform:none!important}}
+@media(prefers-reduced-motion:reduce){.topic-grid button svg,.search-submit svg,.replay-symbol,.hit h3 button svg{transform:none!important}}
 
 /* Contribution workspace, aligned with the archive's editorial identity. */
 .add-trigger{display:inline-flex;align-items:center;gap:7px;background:none;border:1px solid var(--ink);padding:8px 12px;white-space:nowrap;font-size:12px;font-weight:700}
@@ -212,31 +203,37 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @media(max-width:480px){.topbar{flex-wrap:wrap;gap:12px}.top-right{margin-left:auto}.add-trigger{padding:6px 8px;font-size:11px}.add-fields{grid-template-columns:1fr}.add-modes button{font-size:11px}.job-card{padding:14px}.add-dialog{padding:17px}}
 @media(prefers-reduced-motion:no-preference){.add-dialog[open]{animation:lift-in .26s ease both}}
 
-/* Ambient flight: a continuous illustrative orbit, not live telemetry.
-   All animation stays inside the illustration and requires no JS frame loop. */
+
+/* Above the clouds — original vector film, with independent depth layers. */
 .plate-controls{display:flex;align-items:center;gap:14px}
 .motion-control{border-left:1px solid #51616e;padding-left:12px}
 .motion-control:disabled{opacity:.65}
-.ambient-orbit{stroke-dasharray:.065 .935;stroke-dashoffset:0;opacity:.9}
-.ambient-aircraft{
-  offset-path:path("M52 255C13 170 70 68 180 47C319 19 465 60 477 155C491 254 363 341 235 351C135 361 77 315 52 255Z");
-  offset-anchor:0px 0px;offset-distance:0%;offset-rotate:auto;
-}
-.ambient-sweep{transform-origin:264px 211px;transform-box:view-box}
-.ambient-beacon{transform-origin:52px 255px;transform-box:view-box}
 .health-button{background:none;border:0;padding:5px 0;text-align:left}
 .health-button:not(:disabled):hover{color:var(--accent)}
 .health-button:disabled{opacity:1}
+.cloud-film{padding:0;background:#172737;box-shadow:0 18px 40px #17233212}
+.cloud-film .plate-top{padding:13px 18px;border-bottom:0;min-height:43px}
+.cloud-film .film-frame{position:relative;overflow:hidden;aspect-ratio:640/430;background:#4d7087}
+.cloud-film .flight-drawing{display:block;width:100%;height:100%;max-height:none;margin:0}
+.cloud-film figcaption{padding:13px 18px;border-top:0;min-height:42px}
+.cloud-bank{transform-box:view-box}
+.cruise-aircraft{transform-box:view-box;transform-origin:319px 185px}
+.high-clouds{transform-box:view-box}
+@media(min-width:901px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:clamp(24px,4vw,64px);align-items:center}.hero-copy{min-height:100%}.cloud-film{align-self:stretch;justify-content:center}}
 @media(prefers-reduced-motion:no-preference){
-  .ambient-aircraft{animation:ambient-flight 18s linear infinite}
-  .ambient-orbit{animation:ambient-trace 18s linear infinite}
-  .ambient-sweep{animation:ambient-scan 24s linear infinite}
-  .ambient-beacon{animation:ambient-pulse 4s ease-out infinite}
-  .flight-plate[data-motion=paused] .ambient-layer *{animation-play-state:paused}
+  .cloud-far{animation:cloud-travel 76s linear infinite}
+  .cloud-mid{animation:cloud-travel 44s linear infinite}
+  .cloud-near{animation:cloud-travel 25s linear infinite}
+  .high-clouds{animation:high-cloud-drift 19s ease-in-out infinite alternate}
+  .cruise-aircraft{animation:cruise-drift 8s ease-in-out infinite}
+  .film-contrails{animation:trail-breathe 6s ease-in-out infinite}
+  .wing-light{animation:wing-glow 4s ease-in-out infinite}
+  .cloud-film[data-motion=paused] .flight-drawing *{animation-play-state:paused}
 }
-@keyframes ambient-flight{from{offset-distance:0%}to{offset-distance:100%}}
-@keyframes ambient-trace{from{stroke-dashoffset:.065}to{stroke-dashoffset:-.935}}
-@keyframes ambient-scan{to{transform:rotate(360deg)}}
-@keyframes ambient-pulse{0%{transform:scale(.75);opacity:.7}85%,100%{transform:scale(2.5);opacity:0}}
-@media(prefers-reduced-motion:reduce){.ambient-aircraft{offset-distance:24%}.ambient-orbit{stroke-dasharray:none;opacity:.22}.ambient-sweep,.ambient-beacon{display:none}}
-@media(max-width:420px){.plate-controls{gap:9px}.motion-control{padding-left:8px}.plate-top{gap:6px}}
+@keyframes cloud-travel{from{transform:translateX(0)}to{transform:translateX(-640px)}}
+@keyframes high-cloud-drift{from{transform:translateX(0)}to{transform:translateX(-18px)}}
+@keyframes cruise-drift{0%,100%{transform:translate(-6px,2px) rotate(-1deg)}50%{transform:translate(14px,-11px) rotate(2deg)}}
+@keyframes trail-breathe{0%,100%{opacity:.65;transform:translateX(-6px)}50%{opacity:.95;transform:translateX(10px)}}
+@keyframes wing-glow{0%,100%{opacity:.55}50%{opacity:1}}
+@media(max-width:640px){.cloud-film .plate-top,.cloud-film figcaption{padding:11px 13px}.cloud-film .film-frame{aspect-ratio:640/430}.cloud-film .flight-drawing{max-height:none}}
+@media(max-width:420px){.plate-controls{gap:8px}.motion-control{padding-left:7px}.plate-top{gap:6px}.cloud-film .plate-top{font-size:8px}.cloud-film figcaption{font-size:8px}.cloud-film figcaption b{font-size:11px}}
