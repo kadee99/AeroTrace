@@ -1,21 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 66" role="img" aria-label="AeroTrace flight data recorder">
-  <defs>
-    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff8b45"/><stop offset=".24" stop-color="#e96931"/><stop offset=".8" stop-color="#cc4a22"/><stop offset="1" stop-color="#a7331c"/></linearGradient>
-    <linearGradient id="metal" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#c6d0d2"/><stop offset=".45" stop-color="#84969e"/><stop offset="1" stop-color="#50636e"/></linearGradient>
-    <clipPath id="body"><path d="M21 11H79L88 19V46L80 53H21Q13 53 13 44V20Q13 11 21 11Z"/></clipPath>
-  </defs>
-  <path d="M7 52H99L105 58H3Z" fill="#172332"/>
-  <path d="M10 43H19L26 54H7ZM73 43H85L93 54H69Z" fill="#b83d21"/>
-  <path d="M21 11H79L88 19V46L80 53H21Q13 53 13 44V20Q13 11 21 11Z" fill="url(#shell)"/>
-  <g clip-path="url(#body)" fill="#fff4df"><path d="M24 8H32L17 55H9Z"/><path d="M37 8H45L30 55H22Z"/></g>
-  <path d="M81 15H91L97 22V44L91 51H81Z" fill="#9a3623"/>
-  <path d="M85 18H94L99 24V42L94 48H85Z" fill="#263947"/>
-  <path d="M96 25H102Q107 25 107 30V36Q107 41 102 41H96" fill="none" stroke="#526671" stroke-width="4.5"/>
-  <path d="M96 25H102Q107 25 107 30V36Q107 41 102 41H96" fill="none" stroke="#b5c4c9" stroke-width="1.4"/>
-  <rect x="46" y="19" width="30" height="23" rx="1" fill="#f7e9d7"/>
-  <g fill="#172332" font-family="Arial,Helvetica,sans-serif" font-weight="900" text-anchor="middle"><text x="61" y="26.8" font-size="7.2" letter-spacing=".2">FLIGHT</text><text x="61" y="34.5" font-size="6.5">RECORDER</text><text x="61" y="39.5" font-size="3.6" letter-spacing=".4">DO NOT OPEN</text></g>
-  <path d="M22 11H78L83 15H20Z" fill="#ffad72" opacity=".65"/>
-  <path d="M13 45H20L24 52H10ZM79 45H86L90 52H76Z" fill="#e9743b"/>
-  <circle cx="17" cy="49" r="2.5" fill="url(#metal)" stroke="#172332" stroke-width=".7"/><circle cx="83" cy="49" r="2.5" fill="url(#metal)" stroke="#172332" stroke-width=".7"/>
-  <path d="M12 55H96" stroke="#81929a" stroke-width=".8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 64" role="img" aria-label="Flight recorder signature"><title>AeroTrace flight recorder</title>
+  <path fill="#b94725" d="M10 15 17 8h46l10 10v25l-9 8H17l-7-7z"/>
+  <path fill="#172332" d="M63 8 73 18v25l-9 8h-7V8z"/>
+  <path fill="#fff5e6" d="M23 8h8L15 48l-5-4v-4zm15 0h8L29 51h-8z"/>
+  <path fill="#172332" d="M14 51h13v5H6v-3zm43 0h13l8 2v3H57z"/>
+  <path d="M46 32h5l3-7 4 13 4-6h5" fill="none" stroke="#fff5e6" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>
