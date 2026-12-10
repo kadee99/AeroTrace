@@ -53,34 +53,20 @@ function FlightPlate() {
         </defs>
         <g clipPath="url(#film-clip)">
           <rect width="640" height="430" fill="url(#film-sky)"/>
-          <ellipse cx="489" cy="222" rx="224" ry="174" fill="url(#film-glow)"/>
+          <ellipse className="horizon-light" cx="489" cy="222" rx="224" ry="174" fill="url(#film-glow)"/>
           <circle cx="492" cy="219" r="43" fill="#f5d5b1" opacity=".89"/>
           <g className="high-clouds" fill="none" stroke="#e9d9d0" strokeLinecap="round">
             <path d="M-25 86Q56 63 153 79T318 84M42 117Q128 99 228 114M370 62Q479 46 612 67M420 104Q526 91 659 105" strokeWidth="2" opacity=".37"/>
             <path d="M-20 91Q93 78 184 93M360 68Q479 56 570 71M170 146Q273 132 369 145" strokeWidth=".7" opacity=".42"/>
           </g>
           <g className="cloud-bank cloud-far"><use href="#far-bank"/><use href="#far-bank" x="640"/></g>
-          <g className="cloud-bank cloud-mid"><use href="#mid-bank"/><use href="#mid-bank" x="640"/></g>
-          <g className="film-contrails" stroke="#f9e5d4" strokeLinecap="round" fill="none"><path d="M-15 199Q56 199 164 202" strokeWidth="2" opacity=".3"/><path d="M-15 209Q58 207 164 211" strokeWidth="1.1" opacity=".45"/></g>
+          <g className="cloud-bank cloud-mid"><use href="#mid-bank"/><use href="#mid-bank" x="640"/></g><g className="atmosphere" fill="none" stroke="#efcfc1" strokeLinecap="round" opacity=".25"><path d="M-20 282Q131 256 294 278T660 261" strokeWidth="9"/><path d="M-20 294Q165 279 342 294T660 276" strokeWidth="3"/></g>
+          <g className="film-contrails" strokeLinecap="round" fill="none">
+            <path d="M-65 220Q27 219 120 204" stroke="#f4ddd0" strokeWidth="2.2" opacity=".26"/>
+            <path d="M-65 236Q32 237 148 219" stroke="#e7edf0" strokeWidth="1.4" opacity=".38"/>
+          </g>
           <g className="cruise-aircraft">
-            <g transform="translate(319 185) rotate(-5)">
-              <path d="M-21-13L-101-75L-124-78L-78-16Z" fill="#a0b5c4" stroke="#71899c" strokeWidth=".8"/>
-              <path d="M-160-8L-184-55Q-186-61-179-59L-164-56L-131-12Z" fill="#d8e2e3"/>
-              <path d="M-181-55L-173-53L-146-12L-157-13Z" fill="#be5c46"/>
-              <path d="M-179 0L-213-18L-194-20L-146-6L-145 3Z" fill="#a8bbc7"/>
-              <path d="M-188 0Q-164-13-121-16L118-16Q148-15 170 1Q179 8 166 13Q143 22 119 22L-105 18Q-162 15-188 4Z" fill="url(#film-fuselage)" stroke="#506a80" strokeWidth=".9"/>
-              <path d="M-178 0Q-158 6-112 7L146 9Q157 9 168 6" stroke="#ffffff" strokeOpacity=".7" fill="none" strokeWidth="1.1"/>
-              <path d="M-145 14L123 19Q147 19 163 12" stroke="#b45b47" strokeWidth="2.7" fill="none"/>
-              <g fill="#385064" opacity=".95">{Array.from({length:24},(_,i)=><rect key={i} x={-121+i*10} y="-8" width="4" height="5.5" rx="1.6"/>)}</g>
-              <path d="M136-11Q149-9 159-3L145-3L138-6Z" fill="#263c4e"/>
-              <path d="M132-11L135-4M-132-13V8M119-12V8" stroke="#778fa1" strokeWidth=".8" fill="none"/>
-              <path d="M29 8L-63 93L-89 98L-24 18Z" fill="url(#film-wing)" stroke="#627e93" strokeWidth="1"/>
-              <path d="M-61 88L-89 98L-91 87L-83 82Z" fill="#cf7056"/>
-              <path d="M6 27L-53 82M-16 25L-63 78" stroke="#f1f4ef" strokeOpacity=".65" strokeWidth="1.1"/>
-              <path d="M-41 35Q-49 27-33 24H1Q15 25 13 39Q12 51-2 51H-31Q-45 49-41 35Z" fill="url(#film-fuselage)" stroke="#6a8296" strokeWidth=".8"/>
-              <ellipse cx="10" cy="38" rx="7" ry="12" fill="#3e566c"/><ellipse cx="10" cy="38" rx="3.8" ry="7" fill="#8499a8"/>
-              <circle className="wing-light" cx="-87" cy="94" r="2.6" fill="#ffd9ae"/>
-            </g>
+            <image className="airframe-art" href="/aircraft.svg" x="68" y="60" width="504" height="258" preserveAspectRatio="xMidYMid meet"/>
           </g>
           <g className="cloud-bank cloud-near"><use href="#near-bank"/><use href="#near-bank" x="640"/></g>
           <path d="M18 18H50M18 18V50M622 18H590M622 18V50M18 412H50M18 412V380M622 412H590M622 412V380" stroke="#fff6e8" strokeOpacity=".65" fill="none" strokeWidth=".9"/>
@@ -89,7 +75,8 @@ function FlightPlate() {
         </g>
       </svg>
     </div>
-    <figcaption><span>VOL. 01 <b>Above the clouds</b></span><span>Illustration · not live flight data</span></figcaption>
+    <figcaption className="film-credit"><span>VOL. 01 <b>Above the clouds</b></span><span>Illustration · not live flight data</span></figcaption>
+    <div className="recorder-strip" aria-hidden="true"><span>RECORDER / TRACE STUDY</span><svg viewBox="0 0 264 22" preserveAspectRatio="none"><defs><clipPath id="trace-clip"><rect width="264" height="22"/></clipPath><g id="trace-pattern"><path d="M0 15H26L32 9H44L52 15H76L83 4H92L104 18H118L126 11H151L158 15H177L185 7H197L205 15H227L233 11H244L250 15H264" fill="none" stroke="#e5a185" strokeWidth="1.25" strokeLinejoin="round"/></g></defs><path d="M0 6H264M0 15H264" stroke="#496170" strokeWidth=".6" strokeDasharray="2 4"/><g clipPath="url(#trace-clip)"><g className="recorder-trace"><use href="#trace-pattern"/><use href="#trace-pattern" x="264"/></g></g></svg><span>ILLUSTRATIVE SIGNAL</span></div>
   </figure>
 }
 
@@ -204,7 +191,7 @@ export default function App() {
   const pages = result ? Math.ceil(result.total / result.page_size) : 0
   return <div className="site">
     <header className="topbar">
-      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M3 35L20 5L27 17L23 24L20 18L10 35Z" fill="currentColor"/><path d="M20 35L32 13H45L41 20H36L28 35Z" fill="currentColor"/><path d="M5 41C16 41 24 35 31 30L43 21" stroke="#a83b24" strokeWidth="3" strokeLinecap="round"/><circle cx="43" cy="21" r="2.4" fill="#a83b24"/></svg></span><span>AeroTrace<span className="brand-dot">.</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
+      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><img src="/favicon.svg" alt="" width="48" height="48"/></span><span className="brand-name">Aero<span className="brand-trace">Trace</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
       <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><button type="button" className="health health-button" onClick={() => setHealthCheck(n => n + 1)} disabled={health === 'checking'} title="Checks API connectivity only, not index readiness"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline · retry' : 'Connecting'}</button></div>
     </header>
     <main className={submitted ? 'workspace' : 'landing'}>
