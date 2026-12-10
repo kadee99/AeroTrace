@@ -69,7 +69,7 @@ function FlightScene() {
         <path d="M346 243H374L620 440H100Z" fill="url(#tarmac)" stroke="#899ba5" strokeWidth="1"/>
         <path d="M346 243L100 440M374 243L620 440" stroke="#c4c7bf" strokeWidth="1.4" opacity=".7"/>
         <path d="M0 366L322 261M720 366L398 261" fill="none" stroke="#b6a17d" strokeWidth="1.1" opacity=".45"/>
-        {[0,1,2,3,4].map(i=><g className="runway-flow" key={i} style={{animationDelay: (-i*1.5)+'s'}} transform="translate(360 243)">
+        {[0,1,2,3,4].map(i=><g className="runway-flow" key={i} style={{animationDelay: (-i*1.5)+'s',transform:'translate(360px,243px) scale('+(1.4+i*1.4)+')'}}>
           <path d="M-3 11H3L5 23H-5Z" fill="#f5f0e3" opacity=".9"/>
           <circle cx="-26" cy="17" r="1.5" fill="#ffddaf"/><circle cx="26" cy="17" r="1.5" fill="#ffddaf"/>
           <circle cx="-26" cy="17" r="4" fill="#ffddaf" opacity=".18"/><circle cx="26" cy="17" r="4" fill="#ffddaf" opacity=".18"/>
