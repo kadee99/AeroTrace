@@ -212,31 +212,51 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @media(max-width:480px){.topbar{flex-wrap:wrap;gap:12px}.top-right{margin-left:auto}.add-trigger{padding:6px 8px;font-size:11px}.add-fields{grid-template-columns:1fr}.add-modes button{font-size:11px}.job-card{padding:14px}.add-dialog{padding:17px}}
 @media(prefers-reduced-motion:no-preference){.add-dialog[open]{animation:lift-in .26s ease both}}
 
-/* Ambient flight: a continuous illustrative orbit, not live telemetry.
-   All animation stays inside the illustration and requires no JS frame loop. */
+
+/* Horizon: a cinematic, original perspective scene rather than a dashboard. */
+.hero{background:#142331;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:0;overflow:hidden;min-height:400px;position:relative}
+.hero-copy{color:#f5f3ed;padding:clamp(25px,3vw,54px);position:relative;z-index:1;justify-content:center}
+.hero-copy h1{font-size:clamp(56px,6.9vw,105px);line-height:.93;margin:20px 0 22px;letter-spacing:-.075em}
+.hero-copy h1 em{color:#e8af92}
+.hero-copy .kicker,.hero-copy p,.hero-index{color:#cad3d8}
+.hero-copy .kicker>span{background:#ee7856}
+.hero-copy p{font-size:clamp(14px,1.2vw,16px);max-width:390px}
+.hero-index span:first-child{color:#ee9a7d}
+.hero-index .index-connector{background:#687e8c}
+.hero-index .index-connector:after{border-color:#a4b7c4}
+.flight-scene{margin:0;min-width:0;background:#0b1726;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.flight-scene>.flight-drawing{display:block;width:100%;height:auto;flex:1;min-height:0;object-fit:cover}
+.scene-top,.flight-scene figcaption{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#c8d3db;background:#101e2d;padding:12px 19px;font:10px/1.4 var(--mono);letter-spacing:.04em;flex-wrap:wrap}
+.scene-top{border-bottom:1px solid #3a4d5d}
+.flight-scene figcaption{border-top:1px solid #3a4d5d;font-size:9px}
+.flight-scene figcaption b{font:600 12px Arial,sans-serif;color:#f5f3ed;margin-left:5px}
 .plate-controls{display:flex;align-items:center;gap:14px}
 .motion-control{border-left:1px solid #51616e;padding-left:12px}
 .motion-control:disabled{opacity:.65}
-.ambient-orbit{stroke-dasharray:.065 .935;stroke-dashoffset:0;opacity:.9}
-.ambient-aircraft{
-  offset-path:path("M52 255C13 170 70 68 180 47C319 19 465 60 477 155C491 254 363 341 235 351C135 361 77 315 52 255Z");
-  offset-anchor:0px 0px;offset-distance:0%;offset-rotate:auto;
-}
-.ambient-sweep{transform-origin:264px 211px;transform-box:view-box}
-.ambient-beacon{transform-origin:52px 255px;transform-box:view-box}
+.brand-glyph{width:44px;height:44px}
+.brand-glyph svg{transition:transform .22s ease}
+.brand:hover .brand-glyph svg{transform:translateY(-2px)}
 .health-button{background:none;border:0;padding:5px 0;text-align:left}
 .health-button:not(:disabled):hover{color:var(--accent)}
 .health-button:disabled{opacity:1}
+.jet-bank{transform-origin:360px 210px;transform-box:view-box}
+.jet-beacon{opacity:.8}
+.runway-flow{transform-origin:0 0;transform-box:view-box}
 @media(prefers-reduced-motion:no-preference){
-  .ambient-aircraft{animation:ambient-flight 18s linear infinite}
-  .ambient-orbit{animation:ambient-trace 18s linear infinite}
-  .ambient-sweep{animation:ambient-scan 24s linear infinite}
-  .ambient-beacon{animation:ambient-pulse 4s ease-out infinite}
-  .flight-plate[data-motion=paused] .ambient-layer *{animation-play-state:paused}
+  .flight-scene{animation:plate-in .9s ease both}
+  .cloud-far{animation:cloud-drift 27s ease-in-out infinite alternate}
+  .cloud-near{animation:cloud-drift 17s ease-in-out infinite alternate-reverse}
+  .jet-bob{animation:jet-float 6s ease-in-out infinite}
+  .jet-bank{animation:jet-bank 11s ease-in-out infinite}
+  .jet-beacon{animation:beacon-glow 3s ease-in-out infinite}
+  .runway-flow{animation:runway-advance 7.5s linear infinite}
+  .flight-scene[data-motion=paused],.flight-scene[data-motion=paused] *{animation-play-state:paused}
 }
-@keyframes ambient-flight{from{offset-distance:0%}to{offset-distance:100%}}
-@keyframes ambient-trace{from{stroke-dashoffset:.065}to{stroke-dashoffset:-.935}}
-@keyframes ambient-scan{to{transform:rotate(360deg)}}
-@keyframes ambient-pulse{0%{transform:scale(.75);opacity:.7}85%,100%{transform:scale(2.5);opacity:0}}
-@media(prefers-reduced-motion:reduce){.ambient-aircraft{offset-distance:24%}.ambient-orbit{stroke-dasharray:none;opacity:.22}.ambient-sweep,.ambient-beacon{display:none}}
-@media(max-width:420px){.plate-controls{gap:9px}.motion-control{padding-left:8px}.plate-top{gap:6px}}
+@keyframes cloud-drift{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
+@keyframes jet-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes jet-bank{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+@keyframes beacon-glow{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes runway-advance{0%{transform:translate(360px,243px) scale(.8);opacity:0}12%{opacity:1}80%{opacity:1}100%{transform:translate(360px,243px) scale(9);opacity:0}}
+@media(max-width:900px){.hero{min-height:320px;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}.hero-copy{padding:25px}.hero-copy h1{font-size:clamp(48px,7.3vw,72px)}.scene-top,.flight-scene figcaption{padding:9px 11px}.plate-controls{gap:8px}.motion-control{padding-left:8px}}
+@media(max-width:640px){.hero{display:contents}.hero-copy{padding:0;margin-bottom:24px;color:var(--ink)}.hero-copy h1{font-size:clamp(60px,12.9vw,83px);margin:20px 0}.hero-copy h1 em{color:var(--ink)}.hero-copy .kicker,.hero-copy p{color:var(--muted)}.hero-copy p{margin-bottom:0}.hero-copy .kicker>span{background:var(--accent)}.flight-scene{order:2;margin-top:26px}.flight-scene>.flight-drawing{flex:none}.brand-glyph{width:36px;height:36px}}
+@media(max-width:420px){.scene-top,.flight-scene figcaption{font-size:9px;gap:6px}.hero-copy h1{font-size:clamp(55px,13vw,68px)}}
