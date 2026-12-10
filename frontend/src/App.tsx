@@ -164,7 +164,7 @@ export default function App() {
       const data = await api.search(clean, selectedMode, page, controller.signal)
       if (!controller.signal.aborted) { setResult(data); setLoading(false); requestAnimationFrame(() => { if (!controller.signal.aborted) heading.current?.focus() }) }
     } catch (err) {
-      if (!controller.signal.aborted) { setError(message(err)); setLoading(false) }
+      if (!controller.signal.aborted) { setError(err instanceof api.ApiError && (err.status === 404 || err.status === 503) ? 'The search service is not ready or connected. No search was completed; this is not a zero-result response.' : message(err)); setLoading(false) }
     }
   }
   function submit(event: FormEvent) {
@@ -204,7 +204,7 @@ export default function App() {
   const pages = result ? Math.ceil(result.total / result.page_size) : 0
   return <div className="site">
     <header className="topbar">
-      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><svg viewBox="0 0 42 42" fill="none"><path d="M4 33L20 6L38 33H30L20 16L11 33Z" fill="currentColor"/><path d="M3 33H39" stroke="currentColor" strokeWidth="2"/></svg></span><span>AeroTrace<span className="brand-dot">.</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
+      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M3 35L20 5L27 17L23 24L20 18L10 35Z" fill="currentColor"/><path d="M20 35L32 13H45L41 20H36L28 35Z" fill="currentColor"/><path d="M5 41C16 41 24 35 31 30L43 21" stroke="#a83b24" strokeWidth="3" strokeLinecap="round"/><circle cx="43" cy="21" r="2.4" fill="#a83b24"/></svg></span><span>AeroTrace<span className="brand-dot">.</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
       <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><button type="button" className="health health-button" onClick={() => setHealthCheck(n => n + 1)} disabled={health === 'checking'} title="Checks API connectivity only, not index readiness"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline · retry' : 'Connecting'}</button></div>
     </header>
     <main className={submitted ? 'workspace' : 'landing'}>
