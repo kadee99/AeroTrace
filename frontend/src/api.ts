@@ -25,7 +25,7 @@ const stringList = (v: unknown): v is string[] => Array.isArray(v) && v.every(te
 function isHit(v: unknown): v is Hit {
   return object(v) && integer(v.doc_id) && text(v.acn) && text(v.title) &&
     text(v.snippet) && optionalText(v.date) && optionalText(v.category) &&
-    finite(v.score) && v.score <= 1 && stringList(v.matched_terms) &&
+    finite(v.score) && stringList(v.matched_terms) &&
     v.matched_terms.length <= 32 && v.matched_terms.every(t => t.length > 0 && t.length <= 512)
 }
 
