@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { measureCompletion } from './completion-timing.mjs'
 
 const base = 'http://127.0.0.1:4178'
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4178', '--strictPort'], { stdio: 'inherit' })
@@ -18,11 +19,11 @@ try {
   const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror', error => errors.push(String(error)))
-  let manualPosts=0, filePosts=0, jobChecks=0
+  let manualPosts=0, filePosts=0, jobChecks=0, healthChecks=0
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
     let body, status = 200
-    if (url.pathname === '/api/health') body = {status:'ok'}
+    if (url.pathname === '/api/health') { healthChecks++; if(healthChecks===1) {status=503;body={detail:'Unavailable'}} else body={status:'ok'} }
     else if (url.pathname === '/api/documents' && route.request().method()==='POST') {
       manualPosts++; assert.equal(route.request().postDataJSON().synopsis,'Test incident')
       status=202;body={job_id:'manual-1',status:'queued'}
@@ -46,7 +47,8 @@ try {
     await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)})
   })
   await page.goto(base)
-  await page.getByText('API connected').waitFor()
+  await page.getByRole('button',{name:'API offline · retry'}).click()
+  await page.getByRole('button',{name:'API connected'}).waitFor()
   await page.getByRole('heading',{name:'Aviation. On record.'}).waitFor()
   const artifactDir = process.env.BROWSER_ARTIFACTS
   if (artifactDir) mkdirSync(artifactDir, {recursive:true})
@@ -71,10 +73,38 @@ try {
   assert.equal(await oldDrawing.evaluate(el => el.isConnected), false, 'replay replaces illustration sequence')
   assert.equal(await trace.evaluate(el => getComputedStyle(el).animationName), 'trace-in')
   assert.equal(await trace.evaluate(el => getComputedStyle(el).animationIterationCount), '1')
+  const ambient = page.locator('.ambient-aircraft')
+  assert.equal(await ambient.evaluate(el => getComputedStyle(el).animationIterationCount), 'infinite')
+  const startDistance = await ambient.evaluate(el => getComputedStyle(el).offsetDistance)
+  const startPosition = await ambient.boundingBox()
+  await page.waitForTimeout(400)
+  assert.notEqual(await ambient.evaluate(el => getComputedStyle(el).offsetDistance), startDistance)
+  const movedPosition = await ambient.boundingBox()
+  assert.ok(startPosition && movedPosition && Math.hypot(startPosition.x-movedPosition.x,startPosition.y-movedPosition.y)>1,'aircraft must actually move')
+  const plate = await page.locator('.flight-drawing').boundingBox()
+  assert.ok(plate && movedPosition.x >= plate.x-2 && movedPosition.y >= plate.y-2 && movedPosition.x+movedPosition.width <= plate.x+plate.width+2 && movedPosition.y+movedPosition.height <= plate.y+plate.height+2,'aircraft stays inside schematic')
+  await capture('ambient-motion')
+  await page.getByRole('button',{name:'Pause ambient flight animation'}).click()
+  assert.equal(await ambient.evaluate(el => getComputedStyle(el).animationPlayState), 'paused')
+  const pausedDistance = await ambient.evaluate(el => getComputedStyle(el).offsetDistance)
+  await page.waitForTimeout(250)
+  assert.equal(await ambient.evaluate(el => getComputedStyle(el).offsetDistance), pausedDistance)
+  await page.getByRole('button',{name:'Resume ambient flight animation'}).click()
+  assert.equal(await ambient.evaluate(el => getComputedStyle(el).animationPlayState), 'running')
   await page.emulateMedia({reducedMotion:'reduce'})
   assert.equal(await trace.evaluate(el => getComputedStyle(el).animationName), 'none')
+  assert.equal(await ambient.evaluate(el => getComputedStyle(el).animationName), 'none')
+  await page.getByRole('button',{name:'Motion disabled by system preference'}).waitFor()
+  assert.ok(await page.getByRole('button',{name:'Motion disabled by system preference'}).isDisabled())
+  console.log('Ambient flight: actual movement, bounds, pause/resume and reduced-motion passed.')
   console.log('Flight sequence: replay, finite animation and reduced-motion checks passed.')
+  const sample = await measureCompletion(page,'run')
+  assert.equal(sample.error,undefined)
+  assert.equal(sample.suggestions.length,3)
+  assert.ok(sample.elapsed_ms>=0)
+  console.log('Completion timing probe: fixture measurement captured; not production evidence.')
   const input = page.getByRole('combobox')
+  await input.fill('')
   await input.fill('run')
   await page.getByRole('option',{name:'runway',exact:true}).waitFor()
   await input.fill('engine run')
