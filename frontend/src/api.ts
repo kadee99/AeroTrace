@@ -25,18 +25,82 @@ const stringList = (v: unknown): v is string[] => Array.isArray(v) && v.every(te
 function isHit(v: unknown): v is Hit {
   return object(v) && integer(v.doc_id) && text(v.acn) && text(v.title) &&
     text(v.snippet) && optionalText(v.date) && optionalText(v.category) &&
-    finite(v.score) && stringList(v.matched_terms)
+    finite(v.score) && stringList(v.matched_terms) &&
+    v.matched_terms.length <= 32 && v.matched_terms.every(t => t.length > 0 && t.length <= 512)
+}
+
+// Per-request bounds cover the response body, not just response headers.
+const MAX_JSON_BYTES = 4 * 1024 * 1024
+const REQUEST_TIMEOUT_MS = 15000
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number | null = null) {
+    super(message)
+    this.name = 'ApiError'
+  }
 }
 
 async function json(path: string, signal: AbortSignal, init: RequestInit = {}): Promise<unknown> {
-  const response = await fetch(path, { ...init, signal, headers: { Accept: 'application/json', ...init.headers } })
-  if (!response.ok) {
-    if (response.status === 404 || response.status === 503) throw new Error('This service is not available yet.')
-    if (response.status === 422 || response.status === 400) throw new Error('The request was not accepted. Check your input.')
-    if (response.status === 429) throw new Error('Too many requests. Please try again shortly.')
-    throw new Error('The service could not complete your request.')
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  signal.addEventListener('abort', abort, {once:true})
+  if (signal.aborted) abort()
+  let timedOut = false
+  const timeout = setTimeout(() => { timedOut = true; controller.abort() }, REQUEST_TIMEOUT_MS)
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  try {
+    const response = await fetch(path, {
+      ...init, signal: controller.signal, redirect:'error',
+      cache:'no-store', credentials:'same-origin',
+      headers: { Accept: 'application/json', ...init.headers }
+    })
+    if (!response.ok) {
+      const status = response.status
+      const message = status === 404 || status === 503 ? 'This service is not available yet.'
+        : status === 422 || status === 400 ? 'The request was not accepted. Check your input.'
+        : status === 413 ? 'The report exceeds the server upload limit.'
+        : status === 401 || status === 403 ? 'You are not authorized to perform this operation.'
+        : status === 409 ? 'The request conflicts with existing data.'
+        : status === 429 ? 'Too many requests. Please try again shortly.'
+        : 'The service could not complete your request.'
+      // Do not consume arbitrary upstream error HTML or expose internal messages.
+      void response.body?.cancel().catch(() => {})
+      throw new ApiError(message,status)
+    }
+    if (!/^application\/(?:json|[a-z0-9.+-]+\+json)(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
+      void response.body?.cancel().catch(() => {})
+      throw new ApiError('The service returned a non-JSON response.')
+    }
+    const declared = response.headers.get('content-length')
+    if (declared !== null && Number(declared) > MAX_JSON_BYTES) {
+      void response.body?.cancel().catch(() => {})
+      throw new ApiError('The service response exceeded the size limit.')
+    }
+    reader = response.body?.getReader()
+    if (!reader) throw new ApiError('The service returned an empty response.')
+    const decoder = new TextDecoder('utf-8',{fatal:true})
+    let size = 0
+    let body = ''
+    while (true) {
+      const {done,value} = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > MAX_JSON_BYTES) throw new ApiError('The service response exceeded the size limit.')
+      body += decoder.decode(value,{stream:true})
+    }
+    body += decoder.decode()
+    try { return JSON.parse(body) }
+    catch { throw new ApiError('The service returned invalid JSON.') }
+  } catch (err) {
+    if (timedOut) throw new ApiError('The request timed out. Please check the connection.')
+    if (signal.aborted) throw new DOMException('Request cancelled','AbortError')
+    if (err instanceof ApiError) throw err
+    throw new ApiError('The service could not be reached or returned unreadable data.')
+  } finally {
+    if (reader) { void reader.cancel().catch(() => {}); reader.releaseLock() }
+    clearTimeout(timeout)
+    signal.removeEventListener('abort',abort)
   }
-  return response.json()
 }
 
 export async function health(signal: AbortSignal): Promise<void> {
@@ -50,7 +114,8 @@ export async function search(query: string, mode: Mode, page: number, signal: Ab
   if (!object(v) || v.query !== query || v.mode !== mode ||
       !integer(v.total) || v.page !== page || v.page_size !== 20 ||
       !finite(v.elapsed_ms) || !Array.isArray(v.results) || !v.results.every(isHit) ||
-      v.results.length > 20 || v.results.length > v.total) {
+      v.results.length !== Math.max(0, Math.min(20, v.total - (page - 1) * 20)) ||
+      new Set(v.results.map(row => row.doc_id)).size !== v.results.length) {
     throw new Error('Search returned an incompatible response.')
   }
   return { query, mode, page, total: v.total, page_size: 20, elapsed_ms: v.elapsed_ms, results: v.results }
@@ -59,7 +124,7 @@ export async function search(query: string, mode: Mode, page: number, signal: Ab
 export async function suggest(prefix: string, signal: AbortSignal): Promise<string[]> {
   const v = await json('/api/suggest?' + new URLSearchParams({ prefix, limit: '5' }), signal)
   if (!object(v) || !stringList(v.suggestions)) throw new Error('Suggestions unavailable.')
-  return [...new Set(v.suggestions.filter(s => s.trim() && s.length <= 80))].slice(0, 5)
+  return [...new Set(v.suggestions.filter(s => s.trim() && s.length <= 80 && s.toLowerCase().startsWith(prefix.toLowerCase())))].slice(0, 5)
 }
 
 export async function detail(id: number, signal: AbortSignal): Promise<Detail> {

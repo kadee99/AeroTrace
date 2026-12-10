@@ -41,7 +41,7 @@ try {
       const pageNumber = Number(url.searchParams.get('page'))
       body = {query:url.searchParams.get('q'),mode:url.searchParams.get('mode'),page:pageNumber,page_size:20,total:21,elapsed_ms:2.5,
         results:Array.from({length:pageNumber===1?20:1},(_,i)=>({doc_id:(pageNumber-1)*20+i+1,acn:String(10001+(pageNumber-1)*20+i),title:'Runway incident '+((pageNumber-1)*20+i+1),snippet:'Browser test fixture: runway report.',date:'2020-01',category:'Runway',score:0.5,matched_terms:['runway']}))}
-    } else if (url.pathname === '/api/documents/21') body = {doc_id:21,acn:'10021',synopsis:'Runway incident 21',narrative_1:'Browser test fixture narrative.',metadata:{date:'202001'}}
+    } else if (url.pathname === '/api/documents/21') body = {doc_id:21,acn:'10021',synopsis:'Runway incident 21',narrative_1:'Browser test fixture narrative. <img src=x onerror=alert(1)>',metadata:{date:'202001'}}
     else {status=404;body={detail:'Not found'}}
     await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)})
   })
@@ -77,6 +77,10 @@ try {
   const input = page.getByRole('combobox')
   await input.fill('run')
   await page.getByRole('option',{name:'runway',exact:true}).waitFor()
+  await input.fill('engine run')
+  await page.getByRole('option',{name:'runway',exact:true}).waitFor()
+  await input.fill('run')
+  await page.getByRole('option',{name:'runway',exact:true}).waitFor()
   await input.press('ArrowDown')
   await input.press('Enter')
   assert.equal(await input.inputValue(),'runway ')
@@ -85,7 +89,8 @@ try {
   await page.getByRole('button',{name:'Next'}).click()
   await page.getByText('Page 2 of 2').waitFor()
   await page.getByRole('button',{name:'Runway incident 21'}).click()
-  await page.getByText('Browser test fixture narrative.').waitFor()
+  await page.getByText('Browser test fixture narrative.',{exact:false}).waitFor()
+  assert.equal(await page.locator('.report-panel img').count(),0,'Report markup must remain plain text')
   await page.getByRole('button',{name:'Close'}).click()
   assert.equal(await page.getByRole('region',{name:'Incident report'}).count(),0)
   for (const width of [1440,768,390,320]) {

@@ -111,7 +111,7 @@ export default function App() {
     }, 25)
     suggestionTimer.current = timer
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [prefix, focused])
+  }, [query, prefix, focused])
   useEffect(() => { if (selected) detailHeading.current?.focus() }, [selected])
 
   function clearSuggestions() {
@@ -132,7 +132,7 @@ export default function App() {
     setLoading(true); setError(''); setResult(null); setSelected(null); setFocused(false); clearSuggestions()
     try {
       const data = await api.search(clean, selectedMode, page, controller.signal)
-      if (!controller.signal.aborted) { setResult(data); setLoading(false); requestAnimationFrame(() => heading.current?.focus()) }
+      if (!controller.signal.aborted) { setResult(data); setLoading(false); requestAnimationFrame(() => { if (!controller.signal.aborted) heading.current?.focus() }) }
     } catch (err) {
       if (!controller.signal.aborted) { setError(message(err)); setLoading(false) }
     }
@@ -161,6 +161,7 @@ export default function App() {
     setSelected(hit); setReport(null); setDetailError(''); setDetailLoading(true)
     try {
       const data = await api.detail(hit.doc_id, controller.signal)
+      if (data.acn !== hit.acn) throw new Error('Report identity does not match the selected result.')
       if (!controller.signal.aborted) { setReport(data); setDetailLoading(false) }
     } catch (err) {
       if (!controller.signal.aborted) { setDetailError(message(err)); setDetailLoading(false) }

@@ -15,7 +15,7 @@ function withFetch(handler, fn) {
   globalThis.fetch = handler
   return Promise.resolve().then(fn).finally(() => { globalThis.fetch = original })
 }
-const response = (body, status = 200) => new Response(JSON.stringify(body), { status })
+const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: {'Content-Type':'application/json'} })
 const hit = { doc_id: 2, acn: '1002', title: 'Engine failure', snippet: 'Engine stopped', date: '2020-01', category: null, score: 0.3, matched_terms: ['engine'] }
 const result = { query: 'engine & runway', mode: 'exact', total: 1, page: 1, page_size: 20, elapsed_ms: 3, results: [hit] }
 
@@ -24,7 +24,8 @@ test('search sends encoded query and abort signal, preserves real result fields'
   assert.equal(url.pathname, '/api/search')
   assert.equal(url.searchParams.get('q'), result.query)
   assert.equal(url.searchParams.get('mode'), 'exact')
-  assert.equal(options.signal, signal)
+  assert.equal(options.signal.aborted, false)
+  assert.equal(options.redirect, 'error')
   return response(result)
 }, async () => assert.deepEqual(await api.search(result.query, 'exact', 1, signal), result)))
 
@@ -84,6 +85,63 @@ test('job polling rejects a mismatched receipt', () => withFetch(() => response(
 
 test('job status preserves server-confirmed success', () => withFetch((path,options) => {
   assert.equal(path,'/api/jobs/job-1')
-  assert.equal(options.signal,signal)
+  assert.equal(options.signal.aborted,false)
   return response({job_id:'job-1',status:'succeeded',doc_id:42})
 }, async () => assert.deepEqual(await api.getJob('job-1',signal),{job_id:'job-1',status:'succeeded',doc_id:42})))
+
+test('rejects non-JSON and invalid JSON responses', async () => {
+  await withFetch(() => new Response('<html>proxy</html>'), async () => {
+    await assert.rejects(api.health(signal), /non-JSON/)
+  })
+  await withFetch(() => new Response('{broken', {headers:{'Content-Type':'application/json'}}), async () => {
+    await assert.rejects(api.health(signal), /invalid JSON/)
+  })
+})
+
+test('rejects oversized streamed JSON even without Content-Length', () => withFetch(() => new Response(
+  new ReadableStream({start(controller) {
+    controller.enqueue(new Uint8Array(4*1024*1024+1))
+    controller.close()
+  }}), {headers:{'Content-Type':'application/json'}}
+), async () => {
+  await assert.rejects(api.health(signal), /size limit/)
+}))
+
+test('caller cancellation propagates to the underlying fetch', async () => {
+  const caller = new AbortController()
+  await withFetch((path,options) => new Promise((resolve,reject) => {
+    options.signal.addEventListener('abort', () => reject(new DOMException('cancelled','AbortError')), {once:true})
+  }), async () => {
+    const pending = api.health(caller.signal)
+    caller.abort()
+    await assert.rejects(pending, {name:'AbortError'})
+  })
+})
+
+test('stalled request times out and aborts transport', async t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  await withFetch((path,options) => new Promise((resolve,reject) => {
+    options.signal.addEventListener('abort', () => reject(new DOMException('cancelled','AbortError')), {once:true})
+  }), async () => {
+    const pending = api.health(signal)
+    t.mock.timers.tick(15000)
+    await assert.rejects(pending, /timed out/)
+  })
+})
+
+test('rejects duplicate document IDs and incomplete result pages', async () => {
+  for (const invalid of [{...result,total:2,results:[hit,hit]}, {...result,total:2}]) {
+    await withFetch(() => response(invalid), async () => {
+      await assert.rejects(api.search(result.query,'exact',1,signal), /incompatible/)
+    })
+  }
+})
+
+test('suggestions must match the typed prefix', () => withFetch(() => response({suggestions:['weather','Runway','run','engine']}), async () => {
+  assert.deepEqual(await api.suggest('run',signal),['Runway','run'])
+}))
+
+test('server error response exposes controlled status but not raw internals', () => withFetch(() => response({detail:'internal secret'},413), async () => {
+  await assert.rejects(api.uploadReport(new File(['x'],'report.txt'),signal), err =>
+    err instanceof api.ApiError && err.status===413 && /upload limit/.test(err.message) && !err.message.includes('secret'))
+}))
