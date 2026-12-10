@@ -191,7 +191,7 @@ export default function App() {
   const pages = result ? Math.ceil(result.total / result.page_size) : 0
   return <div className="site">
     <header className="topbar">
-      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><img src="/recorder-mark.svg" alt="" width="112" height="66"/></span><span className="brand-name">Aero<span className="brand-trace">Trace</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
+      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><img src="/recorder-mark.svg" alt="" width="84" height="64"/></span><span className="brand-name"><img className="brand-wordmark" src="/aerotrace-wordmark.svg" alt="" width="211" height="36"/><small>AVIATION SAFETY ARCHIVE</small></span></button>
       <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><button type="button" className="health health-button" onClick={() => setHealthCheck(n => n + 1)} disabled={health === 'checking'} title="Checks API connectivity only, not index readiness"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline · retry' : 'Connecting'}</button></div>
     </header>
     <main className={submitted ? 'workspace' : 'landing'}>
