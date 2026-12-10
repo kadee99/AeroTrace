@@ -18,7 +18,7 @@ function Mark({ text, terms }: { text: string; terms: string[] }) {
   const chunks = text.split(new RegExp('\\b(' + escaped.join('|') + ')\\b', 'gi'))
   return <>{chunks.map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part)}</>
 }
-function FlightPlate() {
+function FlightScene() {
   const [sequence, setSequence] = useState(0)
   const [paused, setPaused] = useState(false)
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -34,63 +34,67 @@ function FlightPlate() {
       document.removeEventListener('visibilitychange',visibility)
     }
   }, [])
-  return <figure className="flight-plate" data-motion={paused || reduced || !visible ? 'paused' : 'playing'}>
-    <div className="plate-top"><span>FIELD NOTES / 001</span><div className="plate-controls"><button className="replay" type="button" onClick={() => setSequence(n => n + 1)} aria-label="Replay approach illustration"><span className="replay-symbol" aria-hidden="true">↻</span> Replay</button><button className="replay motion-control" type="button" disabled={reduced} aria-label={reduced ? 'Motion disabled by system preference' : paused ? 'Resume ambient flight animation' : 'Pause ambient flight animation'} onClick={() => setPaused(value => !value)}>{paused || reduced ? <Play size={12}/> : <Pause size={12}/>} {reduced ? 'Static' : paused ? 'Resume' : 'Pause'}</button></div></div>
-    <svg key={sequence} className="flight-drawing" viewBox="0 0 520 390" role="img" aria-label="Illustrative overhead aircraft and runway approach schematic, not real incident data">
+  return <figure className="flight-scene" data-motion={paused || reduced || !visible ? 'paused' : 'playing'}>
+    <div className="scene-top"><span>THE APPROACH / 01</span><div className="plate-controls"><button className="replay" type="button" onClick={() => setSequence(n => n+1)} aria-label="Replay flight scene">↻ Replay</button><button className="replay motion-control" type="button" disabled={reduced} aria-label={reduced ? 'Motion disabled by system preference' : paused ? 'Resume flight animation' : 'Pause flight animation'} onClick={() => setPaused(v=>!v)}>{paused || reduced ? <Play size={12}/> : <Pause size={12}/>} {reduced ? 'Static' : paused ? 'Resume' : 'Pause'}</button></div></div>
+    <svg key={sequence} className="flight-drawing" viewBox="0 0 720 440" role="img" aria-label="Original illustrative dusk approach scene with an aircraft, drifting clouds and perspective runway; not live aviation data">
       <defs>
-        <pattern id="survey" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#9aaab8" strokeOpacity=".1"/></pattern>
-        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="#bac8d4" strokeOpacity=".28" strokeWidth="1"/></pattern>
-        <linearGradient id="airframe" x1="0" x2="1" y1="0" y2=".15"><stop stopColor="#8296a8"/><stop offset=".43" stopColor="#e9eef0"/><stop offset=".62" stopColor="#d6dfe6"/><stop offset="1" stopColor="#8da2b5"/></linearGradient>
-        <linearGradient id="runway-surface" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#344a5b"/><stop offset=".5" stopColor="#263747"/><stop offset="1" stopColor="#1d2c3a"/></linearGradient>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#0b1726"/><stop offset=".52" stopColor="#2d4458"/><stop offset=".73" stopColor="#b07966"/><stop offset="1" stopColor="#edb38b"/></linearGradient>
+        <radialGradient id="sun-halo"><stop stopColor="#ffcb9d" stopOpacity=".85"/><stop offset="1" stopColor="#ffcb9d" stopOpacity="0"/></radialGradient>
+        <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#30404a"/><stop offset="1" stopColor="#0c1723"/></linearGradient>
+        <linearGradient id="tarmac" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#60717c"/><stop offset="1" stopColor="#263746"/></linearGradient>
+        <linearGradient id="jet-surface" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#f5f0e4"/><stop offset=".47" stopColor="#aebdc5"/><stop offset="1" stopColor="#405463"/></linearGradient>
+        <linearGradient id="wing-surface" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#e2e4df"/><stop offset="1" stopColor="#657b89"/></linearGradient>
+        <radialGradient id="engine-dark"><stop stopColor="#253644"/><stop offset=".7" stopColor="#101a25"/><stop offset="1" stopColor="#647985"/></radialGradient>
+        <clipPath id="scene-clip"><rect width="720" height="440"/></clipPath>
       </defs>
-      <rect x="18" y="16" width="484" height="358" fill="url(#survey)"/>
-      <g aria-hidden="true" className="ambient-layer">
-        <path d="M52 255C13 170 70 68 180 47C319 19 465 60 477 155C491 254 363 341 235 351C135 361 77 315 52 255Z" fill="none" stroke="#8ba0b0" strokeWidth=".8" strokeDasharray="3 6" opacity=".62"/>
-        <path className="ambient-orbit" pathLength="1" d="M52 255C13 170 70 68 180 47C319 19 465 60 477 155C491 254 363 341 235 351C135 361 77 315 52 255Z" fill="none" stroke="#ee7856" strokeWidth="1.6" strokeLinecap="round"/>
-        <g className="ambient-aircraft">
-          <circle r="15" fill="#ee7856" opacity=".13"/>
-          <circle r="10" fill="none" stroke="#f3b298" strokeWidth=".65" opacity=".8"/>
-          <path d="M11 0L-2 -2L-6 -9L-8 -9L-6 -2L-11 -1L-12 -4L-14 -4L-13 0L-14 4L-12 4L-11 1L-6 2L-8 9L-6 9L-2 2Z" fill="#fff4e7"/>
+      <g clipPath="url(#scene-clip)">
+        <rect width="720" height="440" fill="url(#sky)"/>
+        <circle cx="530" cy="206" r="108" fill="url(#sun-halo)"/>
+        <circle cx="530" cy="206" r="38" fill="#f5c3a0" opacity=".83"/>
+        <g className="cloud-far" fill="#a8b0ba" opacity=".17">
+          <path d="M-140 91Q-65 73 4 90T150 80T303 94T465 82T610 94T830 77L830 100Q660 112 520 102T260 111T-140 108Z"/>
+          <path d="M-100 133Q60 111 184 139T401 127T650 143T880 121L880 143Q666 165 454 150T180 155T-100 151Z"/>
         </g>
-        <g className="ambient-sweep" fill="none" stroke="#b8c8d4" opacity=".28">
-          <path d="M264 211L264 63A148 148 0 0 1 309 70Z" fill="#b8c8d4" fillOpacity=".055" stroke="none"/>
-          <path d="M264 211V63" strokeWidth=".85"/>
+        <g className="cloud-near" fill="#d5c5bc" opacity=".19">
+          <path d="M-160 41C-60 34 -28 51 52 38S176 56 266 43S426 33 501 50L790 45L790 64Q631 75 478 69T198 70T-160 68Z"/>
+          <path d="M-120 167Q40 141 169 163T386 173T580 160T865 166L865 180Q688 189 520 186T208 181T-120 190Z"/>
         </g>
-        <circle className="ambient-beacon" cx="52" cy="255" r="6" fill="none" stroke="#ee7856" strokeWidth="1"/>
+        <path d="M0 230L35 216 60 220 103 197 149 215 194 204 245 222 283 211 338 232 397 217 438 221 473 205 508 216 556 201 603 217 653 195 720 219V440H0Z" fill="#394d59"/>
+        <path d="M0 244L63 225 118 239 182 223 245 238 314 232 360 241 421 230 474 239 532 224 608 240 671 228 720 237V440H0Z" fill="#253745"/>
+        <path d="M0 258L360 243 720 258V440H0Z" fill="url(#ground)"/>
+        <g fill="none" stroke="#81929c" strokeWidth=".7" opacity=".22">
+          {[0,1,2,3,4,5,6,7,8].map(i=><path key={i} d={'M360 243L'+(i*130-160)+' 440'}/>)}
+          {[267,282,305,337,380,433].map(y=><path key={y} d={'M0 '+y+'H720'}/>)}
+        </g>
+        <path d="M346 243H374L620 440H100Z" fill="url(#tarmac)" stroke="#899ba5" strokeWidth="1"/>
+        <path d="M346 243L100 440M374 243L620 440" stroke="#c4c7bf" strokeWidth="1.4" opacity=".7"/>
+        <path d="M0 366L322 261M720 366L398 261" fill="none" stroke="#b6a17d" strokeWidth="1.1" opacity=".45"/>
+        {[0,1,2,3,4].map(i=><g className="runway-flow" key={i} style={{animationDelay: (-i*1.5)+'s'}} transform="translate(360 243)">
+          <path d="M-3 11H3L5 23H-5Z" fill="#f5f0e3" opacity=".9"/>
+          <circle cx="-26" cy="17" r="1.5" fill="#ffddaf"/><circle cx="26" cy="17" r="1.5" fill="#ffddaf"/>
+          <circle cx="-26" cy="17" r="4" fill="#ffddaf" opacity=".18"/><circle cx="26" cy="17" r="4" fill="#ffddaf" opacity=".18"/>
+        </g>)}
+        <g fill="#e9c49e" opacity=".78">{[32,58,98,124,169,197,237,276,308,412,438,478,520,552,598,634,679].map((x,i)=><circle key={x} cx={x} cy={250+i%3*2} r="1.6"/>)}</g>
+        <g className="jet-bob">
+          <g className="jet-bank" strokeLinejoin="round">
+            <path d="M340 189L174 151 158 134 151 135 154 166 335 216 385 216 566 166 569 135 562 134 546 151 380 189Z" fill="url(#wing-surface)" stroke="#dce1df" strokeWidth="1"/>
+            <path d="M340 205L179 166M380 205L541 166" stroke="#526877" strokeWidth="1.5" fill="none"/>
+            <path d="M326 193L294 180 290 182 306 208 346 216M394 193L426 180 430 182 414 208 374 216" fill="#8d9eaa"/>
+            <path d="M351 198L351 133 359 113 369 134 369 198Z" fill="url(#jet-surface)" stroke="#c9d2d5" strokeWidth="1"/>
+            <path d="M350 157L313 147 304 153 348 178M370 157L407 147 416 153 372 178" fill="#b1bec5" stroke="#cdd6d8" strokeWidth=".7"/>
+            <ellipse cx="360" cy="210" rx="26" ry="32" fill="url(#jet-surface)" stroke="#e0e4df" strokeWidth="1.3"/>
+            <path d="M340 201Q360 191 380 201" fill="none" stroke="#516877" strokeWidth="1.3"/>
+            <ellipse cx="360" cy="218" rx="11" ry="14" fill="#718795" opacity=".72"/>
+            {[286,434].map(x=><g key={x}><ellipse cx={x} cy="214" rx="20" ry="22" fill="url(#jet-surface)" stroke="#bbcbd0" strokeWidth="1"/><ellipse cx={x} cy="217" rx="14" ry="15" fill="url(#engine-dark)"/><circle cx={x} cy="217" r="4" fill="#687f8d"/></g>)}
+            <circle cx="155" cy="163" r="3" fill="#ef9674"/><circle cx="565" cy="163" r="3" fill="#d1e8e7"/>
+            <circle className="jet-beacon" cx="360" cy="180" r="3" fill="#ffb28e"/>
+          </g>
+        </g>
+        <g stroke="#e9e3d8" strokeWidth=".65" opacity=".55" fill="none"><path d="M23 42V23H42M678 23H697V42M23 398V417H42M678 417H697V398"/><path d="M350 62H370M360 52V72"/><path d="M26 244H64M656 244H694"/></g>
+        <g fontFamily="monospace" fontSize="10" fill="#f1e5d5" letterSpacing="1.4"><text x="28" y="34">VISUAL STUDY</text><text x="692" y="34" textAnchor="end">HORIZON / 01</text><text x="28" y="406">PERSPECTIVE APPROACH</text><text x="692" y="406" textAnchor="end">ILLUSTRATION</text></g>
       </g>
-      <g className="survey-lines" fill="none" stroke="#8095a7" strokeWidth=".65" opacity=".32">
-        <path d="M25 90C94 37 161 118 230 69S390 12 490 52M25 103C93 51 165 131 234 82S390 25 490 65M25 116C93 64 170 144 239 95S390 38 490 78"/>
-        <path d="M24 334C96 292 116 364 201 332S315 279 367 319S451 370 498 342M24 347C96 305 116 377 201 345S315 292 367 332S451 383 498 355"/>
-        <circle cx="264" cy="211" r="109" strokeDasharray="2 6"/><circle cx="264" cy="211" r="148" strokeDasharray="1 7"/>
-      </g>
-      <g transform="translate(264 211) rotate(-28)" stroke="#9aaab8" strokeWidth=".8" fill="none">
-        <path d="M-210-41H210V41H-210Z" strokeDasharray="2 5" opacity=".5"/>
-        <path d="M-210-29H210V29H-210Z" fill="url(#runway-surface)"/>
-        <path d="M-196 0H196" stroke="#d7dfe3" strokeWidth="1.2" strokeDasharray="17 12"/>
-        <path d="M-196-22V22M-191-22V22M-186-22V22M-181-22V22M181-22V22M186-22V22M191-22V22M196-22V22" stroke="#d7dfe3" strokeWidth="1.7"/>
-        <path d="M-210-36H210M-210 36H210" opacity=".55"/>
-        <path d="M-210 41L-238 69M210-41L238-69" strokeDasharray="3 4"/>
-        <text x="-163" y="-8" fill="#d7dfe3" stroke="none" fontSize="12" fontFamily="monospace">09</text>
-        <text x="150" y="18" fill="#d7dfe3" stroke="none" fontSize="12" fontFamily="monospace">27</text>
-      </g>
-      <path d="M39 322Q117 280 165 253Q216 222 280 201T470 96" fill="none" stroke="#ee7856" strokeWidth="1.25" strokeDasharray="4 6" opacity=".65"/>
-      <path className="approach-trace" pathLength="1" d="M39 322Q117 280 165 253Q216 222 280 201T470 96" fill="none" stroke="#f38d68" strokeWidth="2.3" strokeLinecap="round"/>
-      <g className="aircraft-arrival">
-      <g transform="translate(270 200) rotate(62)" stroke="#e3e8e8" strokeWidth="1.25" strokeLinejoin="round">
-        <path d="M0-84C-5-84-8-73-9-58L-10-17L-70 25L-70 34L-10 10L-8 61L-28 76L-28 83L-5 76L0 83L5 76L28 83L28 76L8 61L10 10L70 34L70 25L10-17L9-58C8-73 5-84 0-84Z" fill="url(#airframe)"/>
-        <path d="M0-76V68M-9-56H9M-10-17L-10 10M10-17V10" stroke="#617383" fill="none"/>
-        <path d="M-36 14L-36 31M36 14V31" stroke="#617383" strokeWidth="5" strokeLinecap="round"/>
-        <path d="M-6-61Q0-66 6-61" fill="none" stroke="#1b2b3a" strokeWidth="2"/>
-        <path d="M-62 26L-20-4M62 26L20-4M-8 48H8M-8-42H8" stroke="#617383" strokeWidth=".65" fill="none"/>
-        <circle cx="-70" cy="28" r="1.7" fill="#ee7856" stroke="none"/><circle cx="70" cy="28" r="1.7" fill="#ee7856" stroke="none"/>
-      </g>
-      </g>
-      <g className="plate-annotation" stroke="#acbbc6" strokeWidth=".75" fill="none"><path d="M270 200L326 103H454"/><path d="M119 278L77 208H36"/><path d="M412 129L454 166V215"/><path d="M32 25V47M21 36H43M488 345V367M477 356H499"/></g>
-      <g className="plate-annotation" fill="#e3e8e8" fontSize="10" fontFamily="monospace" letterSpacing=".7"><text x="329" y="95">AIRCRAFT</text><text x="36" y="199">APPROACH</text><text x="420" y="230">RWY 09/27</text><text x="39" y="353">NOT TO SCALE</text></g>
-      <g className="plate-annotation" fill="#ee7856"><circle cx="119" cy="278" r="3"/><circle cx="270" cy="200" r="3"/><circle cx="412" cy="129" r="3"/></g>
-      <g className="plate-annotation"><rect x="426" y="303" width="50" height="28" fill="url(#hatch)" stroke="#65788a" strokeWidth=".7"/><path d="M426 339H476M426 335V343M451 335V343M476 335V343" stroke="#acbbc6" strokeWidth=".75"/><text x="451" y="352" fill="#acbbc6" fontSize="8" fontFamily="monospace" textAnchor="middle">SCHEMATIC</text></g>
     </svg>
-    <figcaption><span>FIG. 01 <b>Approach geometry</b></span><span>Illustrative motion · not live flight data</span></figcaption>
+    <figcaption><span>01 / <b>Into the approach</b></span><span>Illustrative scene · not flight telemetry</span></figcaption>
   </figure>
 }
 
@@ -165,7 +169,7 @@ export default function App() {
       const data = await api.search(clean, selectedMode, page, controller.signal)
       if (!controller.signal.aborted) { setResult(data); setLoading(false); requestAnimationFrame(() => { if (!controller.signal.aborted) heading.current?.focus() }) }
     } catch (err) {
-      if (!controller.signal.aborted) { setError(message(err)); setLoading(false) }
+      if (!controller.signal.aborted) { setError(err instanceof api.ApiError && (err.status === 404 || err.status === 503) ? 'The search service is not ready or connected. No search was completed; this is not a zero-result response.' : message(err)); setLoading(false) }
     }
   }
   function submit(event: FormEvent) {
@@ -205,11 +209,11 @@ export default function App() {
   const pages = result ? Math.ceil(result.total / result.page_size) : 0
   return <div className="site">
     <header className="topbar">
-      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><svg viewBox="0 0 42 42" fill="none"><path d="M4 33L20 6L38 33H30L20 16L11 33Z" fill="currentColor"/><path d="M3 33H39" stroke="currentColor" strokeWidth="2"/></svg></span><span>AeroTrace<span className="brand-dot">.</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
+      <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M3 35L20 5L27 17L23 24L20 18L10 35Z" fill="currentColor"/><path d="M20 35L32 13H45L41 20H36L28 35Z" fill="currentColor"/><path d="M5 41C16 41 24 35 31 30L43 21" stroke="#a83b24" strokeWidth="3" strokeLinecap="round"/><circle cx="43" cy="21" r="2.4" fill="#a83b24"/></svg></span><span>AeroTrace<span className="brand-dot">.</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
       <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><button type="button" className="health health-button" onClick={() => setHealthCheck(n => n + 1)} disabled={health === 'checking'} title="Checks API connectivity only, not index readiness"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline · retry' : 'Connecting'}</button></div>
     </header>
     <main className={submitted ? 'workspace' : 'landing'}>
-      {!submitted && <div className="hero"><div className="hero-copy"><div className="kicker"><span/> THE AVIATION SAFETY RECORD</div><h1><span className="headline-line"><span>Aviation.</span></span><span className="headline-line"><em>On record.</em></span></h1><p>Explore reported incidents, operational hazards and the circumstances behind them. Search the NASA Aviation Safety Reporting System archive.</p><div className="hero-index"><span>01 — SEARCH</span><span className="index-connector" aria-hidden="true"/><span>02 — INVESTIGATE</span></div></div><FlightPlate/></div>}
+      {!submitted && <div className="hero"><div className="hero-copy"><div className="kicker"><span/> THE AVIATION SAFETY RECORD</div><h1><span className="headline-line"><span>Aviation.</span></span><span className="headline-line"><em>On record.</em></span></h1><p>Look beyond the flight path. Explore the human decisions, hazards and events documented in the NASA Aviation Safety Reporting System.</p><div className="hero-index"><span>01 — SEARCH</span><span className="index-connector" aria-hidden="true"/><span>02 — INVESTIGATE</span></div></div><FlightScene/></div>}
       {submitted && <button className="back" onClick={home}><ArrowLeft size={15}/> Back to archive</button>}
       <section className="search-section" aria-label="Report search">
         <div className="search-top"><label htmlFor="search-input">Search the safety archive</label><div className="modes" role="group" aria-label="Search mode"><button type="button" aria-pressed={mode === 'exact'} onClick={() => setMode('exact')}>Exact</button><button type="button" aria-pressed={mode === 'semantic'} onClick={() => setMode('semantic')}>Semantic</button></div></div>
