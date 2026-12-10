@@ -63,3 +63,5 @@ The probe is exercised against the browser fixture in CI, without asserting
 mocked latency as a production result. Actual data testing remains pending.
 Keep the resulting evidence with the release records rather than committing
 generated benchmark outputs to source.
+
+The header and favicon share an original AT-inspired wing/flight-trail monogram. Missing/unavailable search routes (404/503) show a service-not-ready message rather than a genuine zero-result state.
