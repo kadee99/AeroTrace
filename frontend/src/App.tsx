@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, CircleAlert, FileText, Search, X } from 'lucide-react'
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, CircleAlert, FileText, Pause, Play, Search, X } from 'lucide-react'
 import * as api from './api'
 import AddReport from './AddReport'
 import type { Detail, Hit, Mode, SearchResponse } from './api'
@@ -20,8 +20,22 @@ function Mark({ text, terms }: { text: string; terms: string[] }) {
 }
 function FlightPlate() {
   const [sequence, setSequence] = useState(0)
-  return <figure className="flight-plate">
-    <div className="plate-top"><span>FIELD NOTES / 001</span><button className="replay" type="button" onClick={() => setSequence(n => n + 1)} aria-label="Replay approach illustration"><span className="replay-symbol" aria-hidden="true">↻</span> Replay sequence</button></div>
+  const [paused, setPaused] = useState(false)
+  const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [visible, setVisible] = useState(!document.hidden)
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const motion = () => setReduced(preference.matches)
+    const visibility = () => setVisible(!document.hidden)
+    preference.addEventListener('change',motion)
+    document.addEventListener('visibilitychange',visibility)
+    return () => {
+      preference.removeEventListener('change',motion)
+      document.removeEventListener('visibilitychange',visibility)
+    }
+  }, [])
+  return <figure className="flight-plate" data-motion={paused || reduced || !visible ? 'paused' : 'playing'}>
+    <div className="plate-top"><span>FIELD NOTES / 001</span><div className="plate-controls"><button className="replay" type="button" onClick={() => setSequence(n => n + 1)} aria-label="Replay approach illustration"><span className="replay-symbol" aria-hidden="true">↻</span> Replay</button><button className="replay motion-control" type="button" disabled={reduced} aria-label={reduced ? 'Motion disabled by system preference' : paused ? 'Resume ambient flight animation' : 'Pause ambient flight animation'} onClick={() => setPaused(value => !value)}>{paused || reduced ? <Play size={12}/> : <Pause size={12}/>} {reduced ? 'Static' : paused ? 'Resume' : 'Pause'}</button></div></div>
     <svg key={sequence} className="flight-drawing" viewBox="0 0 520 390" role="img" aria-label="Illustrative overhead aircraft and runway approach schematic, not real incident data">
       <defs>
         <pattern id="survey" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#9aaab8" strokeOpacity=".1"/></pattern>
@@ -30,6 +44,20 @@ function FlightPlate() {
         <linearGradient id="runway-surface" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#344a5b"/><stop offset=".5" stopColor="#263747"/><stop offset="1" stopColor="#1d2c3a"/></linearGradient>
       </defs>
       <rect x="18" y="16" width="484" height="358" fill="url(#survey)"/>
+      <g aria-hidden="true" className="ambient-layer">
+        <path d="M52 255C13 170 70 68 180 47C319 19 465 60 477 155C491 254 363 341 235 351C135 361 77 315 52 255Z" fill="none" stroke="#8ba0b0" strokeWidth=".8" strokeDasharray="3 6" opacity=".62"/>
+        <path className="ambient-orbit" pathLength="1" d="M52 255C13 170 70 68 180 47C319 19 465 60 477 155C491 254 363 341 235 351C135 361 77 315 52 255Z" fill="none" stroke="#ee7856" strokeWidth="1.6" strokeLinecap="round"/>
+        <g className="ambient-aircraft">
+          <circle r="15" fill="#ee7856" opacity=".13"/>
+          <circle r="10" fill="none" stroke="#f3b298" strokeWidth=".65" opacity=".8"/>
+          <path d="M11 0L-2 -2L-6 -9L-8 -9L-6 -2L-11 -1L-12 -4L-14 -4L-13 0L-14 4L-12 4L-11 1L-6 2L-8 9L-6 9L-2 2Z" fill="#fff4e7"/>
+        </g>
+        <g className="ambient-sweep" fill="none" stroke="#b8c8d4" opacity=".28">
+          <path d="M264 211L264 63A148 148 0 0 1 309 70Z" fill="#b8c8d4" fillOpacity=".055" stroke="none"/>
+          <path d="M264 211V63" strokeWidth=".85"/>
+        </g>
+        <circle className="ambient-beacon" cx="52" cy="255" r="6" fill="none" stroke="#ee7856" strokeWidth="1"/>
+      </g>
       <g className="survey-lines" fill="none" stroke="#8095a7" strokeWidth=".65" opacity=".32">
         <path d="M25 90C94 37 161 118 230 69S390 12 490 52M25 103C93 51 165 131 234 82S390 25 490 65M25 116C93 64 170 144 239 95S390 38 490 78"/>
         <path d="M24 334C96 292 116 364 201 332S315 279 367 319S451 370 498 342M24 347C96 305 116 377 201 345S315 292 367 332S451 383 498 355"/>
@@ -62,7 +90,7 @@ function FlightPlate() {
       <g className="plate-annotation" fill="#ee7856"><circle cx="119" cy="278" r="3"/><circle cx="270" cy="200" r="3"/><circle cx="412" cy="129" r="3"/></g>
       <g className="plate-annotation"><rect x="426" y="303" width="50" height="28" fill="url(#hatch)" stroke="#65788a" strokeWidth=".7"/><path d="M426 339H476M426 335V343M451 335V343M476 335V343" stroke="#acbbc6" strokeWidth=".75"/><text x="451" y="352" fill="#acbbc6" fontSize="8" fontFamily="monospace" textAnchor="middle">SCHEMATIC</text></g>
     </svg>
-    <figcaption><span>FIG. 01 <b>Approach geometry</b></span><span>Illustration, not incident data</span></figcaption>
+    <figcaption><span>FIG. 01 <b>Approach geometry</b></span><span>Illustrative motion · not live flight data</span></figcaption>
   </figure>
 }
 
@@ -70,6 +98,7 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<Mode>('exact')
   const [health, setHealth] = useState<'checking'|'online'|'offline'>('checking')
+  const [healthCheck, setHealthCheck] = useState(0)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [active, setActive] = useState(-1)
   const [focused, setFocused] = useState(false)
@@ -94,11 +123,13 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController()
+    setHealth('checking')
     api.health(controller.signal).then(() => setHealth('online')).catch(() => {
       if (!controller.signal.aborted) setHealth('offline')
     })
-    return () => { controller.abort(); searchRequest.current?.abort(); detailRequest.current?.abort() }
-  }, [])
+    return () => controller.abort()
+  }, [healthCheck])
+  useEffect(() => () => { searchRequest.current?.abort(); detailRequest.current?.abort() }, [])
   useEffect(() => {
     setSuggestions([]); setActive(-1)
     if (!focused || !prefix || prefix.length > 80) return
@@ -175,7 +206,7 @@ export default function App() {
   return <div className="site">
     <header className="topbar">
       <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><svg viewBox="0 0 42 42" fill="none"><path d="M4 33L20 6L38 33H30L20 16L11 33Z" fill="currentColor"/><path d="M3 33H39" stroke="currentColor" strokeWidth="2"/></svg></span><span>AeroTrace<span className="brand-dot">.</span><small>AVIATION SAFETY ARCHIVE</small></span></button>
-      <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><span className="health"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline' : 'Connecting'}</span></div>
+      <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><button type="button" className="health health-button" onClick={() => setHealthCheck(n => n + 1)} disabled={health === 'checking'} title="Checks API connectivity only, not index readiness"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline · retry' : 'Connecting'}</button></div>
     </header>
     <main className={submitted ? 'workspace' : 'landing'}>
       {!submitted && <div className="hero"><div className="hero-copy"><div className="kicker"><span/> THE AVIATION SAFETY RECORD</div><h1><span className="headline-line"><span>Aviation.</span></span><span className="headline-line"><em>On record.</em></span></h1><p>Explore reported incidents, operational hazards and the circumstances behind them. Search the NASA Aviation Safety Reporting System archive.</p><div className="hero-index"><span>01 — SEARCH</span><span className="index-connector" aria-hidden="true"/><span>02 — INVESTIGATE</span></div></div><FlightPlate/></div>}
