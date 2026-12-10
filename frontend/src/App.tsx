@@ -75,8 +75,8 @@ function FlightPlate() {
         </g>
       </svg>
     </div>
-    <figcaption className="film-credit"><span>VOL. 01 <b>Above the clouds</b></span><span>Illustration · not live flight data</span></figcaption>
     <div className="recorder-strip" aria-hidden="true"><span>RECORDER / TRACE STUDY</span><svg viewBox="0 0 264 22" preserveAspectRatio="none"><defs><clipPath id="trace-clip"><rect width="264" height="22"/></clipPath><g id="trace-pattern"><path d="M0 15H26L32 9H44L52 15H76L83 4H92L104 18H118L126 11H151L158 15H177L185 7H197L205 15H227L233 11H244L250 15H264" fill="none" stroke="#e5a185" strokeWidth="1.25" strokeLinejoin="round"/></g></defs><path d="M0 6H264M0 15H264" stroke="#496170" strokeWidth=".6" strokeDasharray="2 4"/><g clipPath="url(#trace-clip)"><g className="recorder-trace"><use href="#trace-pattern"/><use href="#trace-pattern" x="264"/></g></g></svg><span>ILLUSTRATIVE SIGNAL</span></div>
+    <figcaption className="film-credit"><span>VOL. 01 <b>Above the clouds</b></span><span>Illustration · not live flight data</span></figcaption>
   </figure>
 }
 
