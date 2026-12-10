@@ -86,7 +86,27 @@ try {
   await page.getByRole('button',{name:'Replay flight scene'}).click()
   assert.equal(await oldDrawing.evaluate(el => el.isConnected), false, 'replay replaces scene')
   assert.equal(await aircraft.evaluate(el => getComputedStyle(el).animationIterationCount), 'infinite')
-  assert.notEqual(await nearClouds.evaluate(el => getComputedStyle(el).animationDuration),await farClouds.evaluate(el => getComputedStyle(el).animationDuration))
+  const midClouds = page.locator('.cloud-mid')
+  const durations = await Promise.all([nearClouds,midClouds,farClouds].map(node=>node.evaluate(el=>parseFloat(getComputedStyle(el).animationDuration))))
+  assert.deepEqual(durations,[9,14,22],'near, middle and distant cloud layers have distinct stronger parallax')
+  const flightEnvelope = await aircraft.evaluate(el=>{
+    const animation = el.getAnimations().find(a=>a.animationName==='cruise-drift')
+    if(!animation) throw new Error('Flight motion missing')
+    const saved = animation.currentTime
+    const duration = Number(animation.effect.getComputedTiming().duration)
+    const frame = el.closest('.film-frame').getBoundingClientRect()
+    const samples = []
+    for(let i=0;i<=20;i++){
+      animation.currentTime=duration*i/20
+      const bounds=el.getBoundingClientRect()
+      samples.push({x:bounds.x,y:bounds.y,inside:bounds.left>=frame.left-2 && bounds.top>=frame.top-2 && bounds.right<=frame.right+2 && bounds.bottom<=frame.bottom+2})
+    }
+    animation.currentTime=saved
+    return {inside:samples.every(s=>s.inside),travelX:Math.max(...samples.map(s=>s.x))-Math.min(...samples.map(s=>s.x)),travelY:Math.max(...samples.map(s=>s.y))-Math.min(...samples.map(s=>s.y))}
+  })
+  assert.ok(flightEnvelope.inside,'aircraft stays in frame throughout its full motion cycle')
+  assert.ok(flightEnvelope.travelX>20 && flightEnvelope.travelY>8,'aircraft has a visibly larger motion arc')
+  console.log('Enhanced motion: 9/14/22s parallax and full-cycle aircraft bounds passed.',JSON.stringify(flightEnvelope))
   const before = await Promise.all([aircraft,nearClouds,farClouds,strip].map(node=>node.evaluate(el=>getComputedStyle(el).transform)))
   await page.waitForTimeout(650)
   const after = await Promise.all([aircraft,nearClouds,farClouds,strip].map(node=>node.evaluate(el=>getComputedStyle(el).transform)))
