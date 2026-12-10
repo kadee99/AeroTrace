@@ -265,11 +265,11 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @media(max-width:640px){.cloud-film .recorder-strip{padding:8px 13px;gap:8px;font-size:7px}}
 @media(max-width:420px){.recorder-strip span:last-child{display:none}}
 
-/* Recorder insignia: a horizontal, readable identity instead of an app-sized illustration. */
-.brand{gap:11px;font-size:30px;letter-spacing:-.065em}
-.brand-glyph{width:94px;height:56px}
+/* Compact recorder signature and custom outlined lettering. */
+.brand{gap:8px;text-align:left}
+.brand-glyph{width:66px;height:50px}
 .brand-glyph img{object-fit:contain}
-.brand-name{font-weight:800;white-space:nowrap}
-.brand-trace{font-weight:800;color:#a83b24}
-.brand-name small{font-size:8.5px;letter-spacing:.105em;font-weight:400}
-@media(max-width:640px){.brand{font-size:25px;gap:8px}.brand-glyph{width:70px;height:43px}.brand-name small{font-size:7px}}
+.brand-name{display:flex;flex-direction:column;align-items:flex-start;gap:1px;white-space:nowrap}
+.brand-wordmark{display:block;width:180px;height:auto}
+.brand-name small{font-size:8.5px;letter-spacing:.12em;font-weight:500;margin-top:0}
+@media(max-width:640px){.brand{gap:5px}.brand-glyph{width:54px;height:41px}.brand-wordmark{width:150px}.brand-name small{font-size:7px;letter-spacing:.09em}}
