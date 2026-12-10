@@ -25,7 +25,8 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
   const [pollPaused, setPollPaused] = useState(false)
   const [refresh, setRefresh] = useState(0)
   const [hint, setHint] = useState('')
-  const locked = busy || pending(job) || uncertain
+  const jobPending = pending(job)
+  const locked = busy || jobPending || uncertain
 
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal()
@@ -56,7 +57,7 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
     }
     timer = window.setTimeout(poll, 900)
     return () => { stopped = true; abort.abort(); window.clearTimeout(timer) }
-  }, [job?.job_id, job?.status, pollPaused, refresh])
+  }, [job?.job_id, jobPending, pollPaused, refresh])
 
   function close() {
     setOpen(false)
@@ -69,7 +70,7 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (locked || job) return
+    if (locked || job || controller.current) return
     if (mode === 'manual' && (!synopsis.trim() || !narrative.trim())) {
       setError('Enter a synopsis and a meaningful narrative.'); return
     }
@@ -89,7 +90,10 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
       if (!abort.signal.aborted) {
         setError(describe(err)); setUncertain(true)
       }
-    } finally { if (!abort.signal.aborted) setBusy(false) }
+    } finally {
+      if (controller.current === abort) controller.current = null
+      if (!abort.signal.aborted) setBusy(false)
+    }
   }
   const statusLabel = job?.status === 'succeeded' ? 'Indexed successfully'
     : job?.status === 'failed' ? 'Indexing failed' : job?.status === 'running' ? 'Indexing report' : 'Waiting in queue'
