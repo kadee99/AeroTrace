@@ -211,3 +211,32 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @media(max-width:700px){.top-right{gap:10px}.top-right .edition{display:none}}
 @media(max-width:480px){.topbar{flex-wrap:wrap;gap:12px}.top-right{margin-left:auto}.add-trigger{padding:6px 8px;font-size:11px}.add-fields{grid-template-columns:1fr}.add-modes button{font-size:11px}.job-card{padding:14px}.add-dialog{padding:17px}}
 @media(prefers-reduced-motion:no-preference){.add-dialog[open]{animation:lift-in .26s ease both}}
+
+/* Ambient flight: a continuous illustrative orbit, not live telemetry.
+   All animation stays inside the illustration and requires no JS frame loop. */
+.plate-controls{display:flex;align-items:center;gap:14px}
+.motion-control{border-left:1px solid #51616e;padding-left:12px}
+.motion-control:disabled{opacity:.65}
+.ambient-orbit{stroke-dasharray:.065 .935;stroke-dashoffset:0;opacity:.9}
+.ambient-aircraft{
+  offset-path:path("M52 255C13 170 70 68 180 47C319 19 465 60 477 155C491 254 363 341 235 351C135 361 77 315 52 255Z");
+  offset-anchor:0px 0px;offset-distance:0%;offset-rotate:auto;
+}
+.ambient-sweep{transform-origin:264px 211px;transform-box:view-box}
+.ambient-beacon{transform-origin:52px 255px;transform-box:view-box}
+.health-button{background:none;border:0;padding:5px 0;text-align:left}
+.health-button:not(:disabled):hover{color:var(--accent)}
+.health-button:disabled{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  .ambient-aircraft{animation:ambient-flight 18s linear infinite}
+  .ambient-orbit{animation:ambient-trace 18s linear infinite}
+  .ambient-sweep{animation:ambient-scan 24s linear infinite}
+  .ambient-beacon{animation:ambient-pulse 4s ease-out infinite}
+  .flight-plate[data-motion=paused] .ambient-layer *{animation-play-state:paused}
+}
+@keyframes ambient-flight{from{offset-distance:0%}to{offset-distance:100%}}
+@keyframes ambient-trace{from{stroke-dashoffset:.065}to{stroke-dashoffset:-.935}}
+@keyframes ambient-scan{to{transform:rotate(360deg)}}
+@keyframes ambient-pulse{0%{transform:scale(.75);opacity:.7}85%,100%{transform:scale(2.5);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ambient-aircraft{offset-distance:24%}.ambient-orbit{stroke-dasharray:none;opacity:.22}.ambient-sweep,.ambient-beacon{display:none}}
+@media(max-width:420px){.plate-controls{gap:9px}.motion-control{padding-left:8px}.plate-top{gap:6px}}
