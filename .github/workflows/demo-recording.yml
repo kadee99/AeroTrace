@@ -1,0 +1,31 @@
+name: Full HD browser demo
+on:
+  push:
+    branches: ['demo/1080-browser-tour']
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - name: Capture actual browser motion
+        working-directory: frontend
+        run: |
+          command -v ffmpeg
+          command -v xvfb-run
+          xvfb-run -a -s "-screen 0 1920x1080x24 -nolisten tcp" node scripts/record-browser-demo.mjs
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of json /tmp/AeroTrace-1080p.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroTrace-full-HD-browser-tour
+          path: /tmp/AeroTrace-1080p.mp4
+          if-no-files-found: error
