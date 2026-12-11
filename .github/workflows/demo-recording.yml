@@ -17,8 +17,12 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Capture full HD browser frames
+        working-directory: frontend
+        run: node scripts/record-browser-demo.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroTrace-compiled-frontend
-          path: frontend/dist
+          name: AeroTrace-browser-motion-frames
+          path: /tmp/aerotrace-frames
           if-no-files-found: error
+          compression-level: 0
