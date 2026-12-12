@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.runtime import (
     IndexNotReady,
@@ -25,7 +26,84 @@ from app.document_ingestion import DuplicateDocumentError, IngestionError
 
 logger = logging.getLogger(__name__)
 MAX_UPLOAD_BYTES = 1024 * 1024
+MAX_UPLOAD_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
 _DATE = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2])\Z")
+_UPLOAD_TOO_LARGE = {
+    "error": {
+        "code": "payload_too_large",
+        "message": "The uploaded report exceeds the size limit.",
+    }
+}
+_UPLOAD_TOO_LARGE_BODY = json.dumps(_UPLOAD_TOO_LARGE, separators=(",", ":")).encode("utf-8")
+
+
+class UploadBodyLimitMiddleware:
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (scope["type"] != "http" or scope["method"] != "POST"
+                or scope["path"] != "/api/documents/upload"):
+            await self.app(scope, receive, send)
+            return
+
+        lengths = [
+            value for name, value in scope.get("headers", [])
+            if name.lower() == b"content-length"
+        ]
+        try:
+            if any(int(value) > MAX_UPLOAD_BODY_BYTES for value in lengths):
+                response = JSONResponse(status_code=413, content=_UPLOAD_TOO_LARGE)
+                await response(scope, receive, send)
+                return
+        except ValueError:
+            response = JSONResponse(status_code=400, content={
+                "error": {"code": "invalid_request", "message": "The request is invalid."}
+            })
+            await response(scope, receive, send)
+            return
+
+        received = 0
+        too_large = False
+        response_started = False
+        response_body_sent = False
+
+        async def bounded_receive():
+            nonlocal received, too_large
+            if too_large:
+                return {"type": "http.disconnect"}
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > MAX_UPLOAD_BODY_BYTES:
+                    too_large = True
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def bounded_send(message):
+            nonlocal response_started, response_body_sent
+            if too_large and message["type"] == "http.response.start":
+                response_started = True
+                message = {
+                    "type": "http.response.start",
+                    "status": 413,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(_UPLOAD_TOO_LARGE_BODY)).encode("ascii")),
+                    ],
+                }
+            elif too_large and message["type"] == "http.response.body":
+                message = {
+                    **message,
+                    "body": _UPLOAD_TOO_LARGE_BODY if not response_body_sent else b"",
+                }
+                response_body_sent = True
+            await send(message)
+
+        await self.app(scope, bounded_receive, bounded_send)
+        if too_large and not response_started:
+            response = JSONResponse(status_code=413, content=_UPLOAD_TOO_LARGE)
+            await response(scope, receive, send)
 
 
 class ManualDocument(BaseModel):
@@ -51,6 +129,7 @@ def create_app(provider: ServiceProvider | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.runtime = runtime
+    application.add_middleware(UploadBodyLimitMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],

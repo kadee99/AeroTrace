@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -168,13 +170,76 @@ def test_upload_bounds_size_and_job_ids():
             "/api/documents/upload",
             files={"file": ("large.txt", b"x" * (1024 * 1024 + 1), "text/plain")},
         )
+        oversized_request = client.post(
+            "/api/documents/upload",
+            files={"file": ("large.exe", b"x" * (2 * 1024 * 1024), "application/octet-stream")},
+        )
         job = client.get("/api/jobs/job-1")
         missing = client.get("/api/jobs/job-2")
         malformed = client.get("/api/jobs/bad%20id")
     assert too_large.status_code == 413
+    assert oversized_request.status_code == 413
+    assert oversized_request.json()["error"]["code"] == "payload_too_large"
     assert job.json()["status"] == "succeeded"
     assert missing.status_code == 404
     assert malformed.status_code == 422
+
+
+def test_upload_bounds_stream_without_content_length():
+    app = create_app(RuntimeProvider(loader=ServiceStub))
+    boundary = b"aerotrace-test"
+    body = (
+        b"--" + boundary
+        + b'\r\nContent-Disposition: form-data; name="file"; filename="report.txt"'
+        + b"\r\nContent-Type: text/plain\r\n\r\n"
+        + b"x" * (2 * 1024 * 1024)
+        + b"\r\n--" + boundary + b"--\r\n"
+    )
+    chunks = [body[index:index + 64 * 1024] for index in range(0, len(body), 64 * 1024)]
+
+    async def send_request():
+        messages = []
+        chunk_index = 0
+
+        async def receive():
+            nonlocal chunk_index
+            if chunk_index == len(chunks):
+                return {"type": "http.disconnect"}
+            chunk = chunks[chunk_index]
+            chunk_index += 1
+            return {
+                "type": "http.request",
+                "body": chunk,
+                "more_body": chunk_index < len(chunks),
+            }
+
+        async def send(message):
+            messages.append(message)
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/documents/upload",
+            "raw_path": b"/api/documents/upload",
+            "query_string": b"",
+            "root_path": "",
+            "headers": [(b"content-type", b"multipart/form-data; boundary=aerotrace-test")],
+            "client": ("127.0.0.1", 12345),
+            "server": ("testserver", 80),
+        }
+        async with app.router.lifespan_context(app):
+            await app(scope, receive, send)
+        return messages
+
+    messages = asyncio.run(send_request())
+    response = next(message for message in messages if message["type"] == "http.response.start")
+    response_body = next(message["body"] for message in messages
+                         if message["type"] == "http.response.body")
+    assert response["status"] == 413
+    assert b'"code":"payload_too_large"' in response_body
 
 
 def test_missing_index_and_semantic_model_return_503():
