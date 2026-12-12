@@ -2,7 +2,7 @@
 
 A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace is designed to explore NASA Aviation Safety Reporting System incident narratives through custom, file-based search indexes and a premium aviation-inspired interface.
 
-**Current state:** Preprocessing, lexicon, forward/inverted indexes, disk barrels, exact retrieval and ranking are implemented. The frontend includes search, report detail, autocomplete and submission flows against the proposed API contract. The backend currently exposes health only; the final corpus/catalog, live API, semantic search, Trie and ingestion integration remain pending. Synthetic scaling and mocked browser tests are not full-system performance evidence.
+**Current state:** Preprocessing, lexicon, forward/inverted indexes, disk barrels, exact retrieval and ranking are implemented. The backend exposes REST routes for search, suggestions, document details, statistics and submissions. Search requires the final corpus/catalog and Trie; semantic vectors and nonblocking document indexing are separate readiness-gated capabilities. Synthetic scaling and mocked browser tests are not full-system performance evidence.
 
 ## Group members and agreed primary ownership
 
@@ -34,7 +34,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
 
-Check http://127.0.0.1:8000/api/health . This confirms process connectivity only; search routes are not yet integrated.
+Check http://127.0.0.1:8000/api/health . `status` reports API process health; `index_ready` separately reports whether a real searchable snapshot loaded. Search routes return a controlled not-ready error until their required corpus and readers are installed.
 
 ### Frontend (terminal 2)
 
@@ -67,6 +67,7 @@ The browser suite requires installed Google Chrome and mocks API responses. For 
 
 - [Final release acceptance guide](docs/RELEASE_ACCEPTANCE.md)
 - [Search engine contract and scaling](docs/SEARCH_ENGINE_CONTRACT.md)
+- [Semantic vector source and preparation](docs/SEMANTIC_SEARCH.md)
 - [Frontend API handoff](docs/SEARCH_UI_HANDOFF.md)
 - [Team collaboration workflow](CONTRIBUTING.md)
 - [System architecture and index contracts](docs/ARCHITECTURE.md)

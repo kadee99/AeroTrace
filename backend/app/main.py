@@ -1,16 +1,219 @@
-"""Backend starter. Search/index functionality is intentionally not yet implemented."""
-from fastapi import FastAPI
+"""FastAPI transport for the AeroTrace search service."""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from contextlib import asynccontextmanager
+from typing import Literal
+
+from fastapi import FastAPI, File, HTTPException, Path as ApiPath, Query, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
-app = FastAPI(title="AeroTrace", description="CS-250 DSA student project")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+from app.runtime import (
+    IndexNotReady,
+    IngestionNotReady,
+    RuntimeProvider,
+    SemanticNotReady,
+    ServiceProvider,
 )
+from app.search_engine import QueryError, SearchDataError
+from app.document_ingestion import DuplicateDocumentError, IngestionError
 
-@app.get("/api/health")
-def health() -> dict[str, str]:
-    """Health of the API process, not the future search index."""
-    return {"status": "ok", "service": "aerotrace-api"}
+logger = logging.getLogger(__name__)
+MAX_UPLOAD_BYTES = 1024 * 1024
+_DATE = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2])\Z")
+
+
+class ManualDocument(BaseModel):
+    synopsis: str = Field(min_length=1, max_length=2000)
+    narrative: str = Field(min_length=1, max_length=100_000)
+    date: str | None = None
+    category: str | None = Field(default=None, max_length=200)
+
+def create_app(provider: ServiceProvider | None = None) -> FastAPI:
+    runtime = provider or RuntimeProvider()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        runtime.initialize()
+        try:
+            yield
+        finally:
+            runtime.shutdown()
+
+    application = FastAPI(
+        title="AeroTrace",
+        description="CS-250 DSA student project",
+        lifespan=lifespan,
+    )
+    application.state.runtime = runtime
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
+
+    @application.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, __: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"error": {"code": "invalid_request", "message": "The request is invalid."}},
+        )
+
+    @application.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+        messages = {
+            400: ("invalid_input", "The request was not accepted."),
+            404: ("not_found", "The requested resource was not found."),
+            413: ("payload_too_large", "The uploaded report exceeds the size limit."),
+            415: ("unsupported_media_type", "Only JSON or UTF-8 TXT uploads are accepted."),
+            422: ("invalid_input", "The request was not accepted."),
+        }
+        code, message = messages.get(exc.status_code, ("request_failed", "The request failed."))
+        if exc.status_code not in messages and isinstance(exc.detail, str):
+            message = exc.detail
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": code, "message": message}},
+            headers=exc.headers,
+        )
+
+    @application.exception_handler(IndexNotReady)
+    async def service_not_ready(_: Request, __: IndexNotReady) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"error": {"code": "index_not_ready", "message": "The search index is not ready."}},
+        )
+
+    @application.exception_handler(SemanticNotReady)
+    @application.exception_handler(IngestionNotReady)
+    async def capability_not_ready(_: Request, exc: RuntimeError) -> JSONResponse:
+        if isinstance(exc, SemanticNotReady):
+            code, message = "semantic_not_ready", "Semantic search is not ready."
+        else:
+            code, message = "ingestion_not_ready", "Document indexing is not ready."
+        return JSONResponse(status_code=503, content={"error": {"code": code, "message": message}})
+
+    @application.exception_handler(QueryError)
+    async def query_error(_: Request, exc: QueryError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"error": {"code": "invalid_query", "message": str(exc)}},
+        )
+
+    @application.exception_handler(SearchDataError)
+    async def data_error(_: Request, exc: SearchDataError) -> JSONResponse:
+        logger.error("search snapshot data error: %s", exc)
+        return JSONResponse(
+            status_code=500,
+            content={"error": {"code": "search_data_error", "message": "Search could not be completed."}},
+        )
+
+    @application.exception_handler(IngestionError)
+    async def ingestion_error(_: Request, exc: IngestionError) -> JSONResponse:
+        status = 409 if isinstance(exc, DuplicateDocumentError) else 422
+        code = "duplicate_document" if status == 409 else "invalid_document"
+        return JSONResponse(
+            status_code=status,
+            content={"error": {"code": code, "message": str(exc)}},
+        )
+
+    @application.get("/api/health")
+    def health() -> dict[str, str | bool]:
+        ready = runtime.ready()
+        return {
+            "status": "ok",
+            "service": "aerotrace-api",
+            "index_ready": ready,
+            "index_status": "ready" if ready else "not_ready",
+        }
+
+    @application.get("/api/search")
+    def search(
+        q: str = Query(..., min_length=1, max_length=512),
+        mode: Literal["exact", "semantic"] = "exact",
+        page: int = Query(1, ge=1, le=10_000),
+        page_size: int = Query(20, ge=1, le=100),
+    ) -> dict:
+        return runtime.current().search(q, mode=mode, page=page, page_size=page_size)
+
+    @application.get("/api/suggest")
+    def suggest(
+        prefix: str = Query("", max_length=512),
+        limit: int = Query(5, ge=1, le=10),
+    ) -> dict[str, list[str]]:
+        return {"suggestions": runtime.current().suggest(prefix, limit)}
+
+    @application.get("/api/documents/{doc_id}")
+    def document(doc_id: int = ApiPath(..., ge=1)) -> dict:
+        record = runtime.current().document(doc_id)
+        if record is None:
+            raise HTTPException(status_code=404)
+        metadata = record.get("metadata")
+        result = {
+            "doc_id": doc_id,
+            "acn": str(record.get("acn", "")),
+            "metadata": metadata if isinstance(metadata, dict) else {},
+        }
+        for field in ("synopsis", "narrative_1", "narrative_2", "callback_1", "callback_2"):
+            result[field] = record.get(field)
+        return result
+
+    @application.get("/api/stats")
+    def stats() -> dict:
+        return runtime.current().stats()
+
+    @application.post("/api/documents", status_code=202)
+    def submit_manual(report: ManualDocument) -> dict:
+        synopsis, narrative = report.synopsis.strip(), report.narrative.strip()
+        if not synopsis or not narrative:
+            raise HTTPException(status_code=422, detail="Synopsis and narrative must contain text.")
+        if report.date is not None and not _DATE.fullmatch(report.date):
+            raise HTTPException(status_code=422, detail="Date must use YYYY-MM format.")
+        return runtime.current().submit_manual({
+            "synopsis": synopsis,
+            "narrative": narrative,
+            "date": report.date,
+            "category": report.category.strip() or None if report.category else None,
+        })
+
+    @application.post("/api/documents/upload", status_code=202)
+    async def upload_document(file: UploadFile = File(...)) -> dict:
+        filename = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+        parts = filename.rsplit(".", 1)
+        extension = "." + parts[-1].lower() if len(parts) == 2 else ""
+        if extension not in {".json", ".txt"}:
+            await file.close()
+            raise HTTPException(status_code=415)
+        try:
+            content = await file.read(MAX_UPLOAD_BYTES + 1)
+        finally:
+            await file.close()
+        if not content:
+            raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413)
+        try:
+            decoded = content.decode("utf-8")
+            if extension == ".json" and not isinstance(json.loads(decoded), dict):
+                raise ValueError("JSON root must be an object.")
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            raise HTTPException(status_code=422, detail="The upload must be valid UTF-8 JSON or TXT.") from None
+        return runtime.current().submit_upload(extension[1:], content)
+
+    @application.get("/api/jobs/{job_id}")
+    def job(job_id: str = ApiPath(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")) -> dict:
+        result = runtime.current().job(job_id)
+        if result is None:
+            raise HTTPException(status_code=404)
+        return result
+
+    return application
+
+
+app = create_app()
