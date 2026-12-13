@@ -57,7 +57,7 @@ class ServiceStub:
 
 
 def client_for(service):
-    return TestClient(create_app(RuntimeProvider(loader=lambda: service)))
+    return TestClient(create_app(RuntimeProvider(loader=lambda: service), local_writes=True))
 
 
 def test_search_passes_bounded_options_to_snapshot():
@@ -186,7 +186,7 @@ def test_upload_bounds_size_and_job_ids():
 
 
 def test_upload_bounds_stream_without_content_length():
-    app = create_app(RuntimeProvider(loader=ServiceStub))
+    app = create_app(RuntimeProvider(loader=ServiceStub), local_writes=True)
     boundary = b"aerotrace-test"
     body = (
         b"--" + boundary
@@ -256,3 +256,22 @@ def test_missing_index_and_semantic_model_return_503():
     assert exact.status_code == 200
     assert semantic.status_code == 503
     assert semantic.json()["error"]["code"] == "semantic_not_ready"
+
+
+def test_public_default_denies_writes_before_body_validation(monkeypatch):
+    monkeypatch.delenv('AEROTRACE_LOCAL_WRITES', raising=False)
+    service = ServiceStub()
+    with TestClient(create_app(RuntimeProvider(loader=lambda: service))) as client:
+        assert client.get('/api/search', params={'q': 'runway'}).status_code == 200
+        assert client.post('/api/documents', content=b'not json').status_code == 403
+        assert client.post('/api/documents/upload', content=b'x').status_code == 403
+        assert client.get('/api/jobs/job-1').status_code == 403
+    assert service.manual is None and service.upload is None
+
+
+def test_local_demo_rejects_foreign_browser_origin():
+    service = ServiceStub()
+    with client_for(service) as client:
+        for path in ['/api/documents', '/api/documents/upload']:
+            assert client.post(path, headers={'Origin': 'https://example.org'}).status_code == 403
+        assert client.post('/api/documents', headers={'Origin': 'http://localhost:5173'}, json={'synopsis': 'Test', 'narrative': 'Test report'}).status_code == 202

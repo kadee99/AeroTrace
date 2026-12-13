@@ -79,7 +79,7 @@ def completed(client, response):
 
 
 def test_all_modules_real_disk_and_api(real_snapshot):
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(local_writes=True)) as client:
         assert client.get("/api/health").json()["index_ready"] is True
         assert client.get("/api/stats").json()["semantic_ready"] is True
         assert client.get("/api/stats").json()["document_count"] == 4
@@ -111,7 +111,7 @@ def test_all_modules_real_disk_and_api(real_snapshot):
         assert search(client, "owlsignal")["results"][0]["doc_id"] == original
         assert "zebratrace" in client.get("/api/suggest", params={"prefix": "zebra"}).json()["suggestions"]
         assert client.get("/api/stats").json()["document_count"] == 7
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(local_writes=True)) as client:
         assert client.get("/api/health").json()["index_ready"] is True
         assert client.get("/api/stats").json()["document_count"] == 7
         assert search(client, "zebratrace")["results"][0]["doc_id"] == 5
@@ -123,13 +123,13 @@ def test_runtime_refuses_legacy_normalization(real_snapshot):
     audit = json.loads(audit_path.read_text())
     audit["normalization"] = "m2"
     audit_path.write_text(json.dumps(audit))
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(local_writes=True)) as client:
         assert client.get("/api/health").json()["index_ready"] is False
         assert client.get("/api/search", params={"q": "engine"}).status_code == 503
 
 
 def test_manual_body_limit(real_snapshot):
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(local_writes=True)) as client:
         response = client.post("/api/documents", json={"synopsis": "x", "narrative": "x" * (2 * 1024 * 1024)})
         assert response.status_code == 413
         assert client.get("/api/stats").json()["document_count"] == 4
