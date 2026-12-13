@@ -7,18 +7,12 @@ split to ``data/processed/``::
     data/raw/validation.jsonl  ->  data/processed/validation_processed.jsonl
     data/raw/test.jsonl        ->  data/processed/test_processed.jsonl
 
-(The raw files may also use the Hugging Face names, e.g.
-``asrs-aviation-reports-train.jsonl``.)
+The raw files may also use the Hugging Face names, e.g. asrs-aviation-reports-train.jsonl``.
 
-Each output line is one document, ready for the lexicon / forward index /
-inverted index builders. Everything is plain files; no database is involved.
+Each output line is one document, ready for the lexicon / forward index / inverted index builders. Everything is plain files; no database is involved.
 
 Run from the ``backend/`` folder::
-
     python -m app.preprocessing
-
-Only the standard library is used. Raw and processed data are never committed
-to git (see ``.gitignore``).
 """
 
 from __future__ import annotations
@@ -34,7 +28,6 @@ from pathlib import Path
 from typing import Iterator
 
 # Paths and constants
-
 SPLITS = ("train", "validation", "test")
 
 # backend/app/preprocessing.py -> parents[0]=app, [1]=backend, [2]=repo root
@@ -165,6 +158,11 @@ NOISE_TOKENS = frozenset({"zzz"})
 
 MAX_TOKEN_LEN = 40
 
+# Versioned normalization contract (#33).
+# "final": keeps stop-words and one-letter words ("a", "I") and drops only the ASRS "zzz" placeholder and very long tokens.
+NORMALIZATION_FINAL = "final"
+NORMALIZATION_M2 = "m2"
+
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _WHITESPACE = re.compile(r"\s+")
 _TOKEN = re.compile(r"[a-z0-9]+(?:[-/][a-z0-9]+)*")  # words, incl. CRJ-700, LNAV/VNAV
@@ -173,7 +171,6 @@ _FLOAT_ID = re.compile(r"^(\d+)\.0+$")
 _DIGITS = re.compile(r"^\d+$")
 
 # Text normalisation and tokenisation
-
 def clean_text(value: object) -> str:
     """Return ``value`` as tidy text: NFKC, no control chars, single spaces."""
     if value is None:
@@ -222,6 +219,26 @@ def tokenize(text: str, stopwords: frozenset[str] = STOPWORDS) -> list[str]:
             if _keep(joined, stopwords):
                 tokens.append(joined)
         tokens.extend(p for p in parts if _keep(p, stopwords))
+    return tokens
+
+def _keep_final(token: str) -> bool:
+    # Only two things are excluded: the "zzz" placeholder and overlong tokens.
+    return token not in NOISE_TOKENS and len(token) <= MAX_TOKEN_LEN
+
+def tokenize_final(text: str) -> list[str]:
+    """Final tokenizer: like ``tokenize`` but keeps every ordinary word.
+
+    Use it for the corpus, for newly added documents and for queries.
+    """
+    text = clean_text(text).lower().replace("'", "").replace("\u2019", "")
+    tokens: list[str] = []
+    for match in _TOKEN.findall(text):
+        parts = _COMPOUND_SPLIT.split(match)
+        if len(parts) > 1 and _wants_joined_form(parts):
+            joined = "".join(parts)
+            if _keep_final(joined):
+                tokens.append(joined)
+        tokens.extend(p for p in parts if _keep_final(p))
     return tokens
 
 # Metadata extraction
@@ -300,12 +317,12 @@ def extract_metadata(raw: dict) -> dict:
     return meta
 
 # Record processing
-
 def process_record(
     raw: dict,
     split: str,
     doc_id: int,
     stopwords: frozenset[str] = STOPWORDS,
+    normalization: str = NORMALIZATION_M2,
 ) -> dict:
     """Turn one raw ASRS record into one processed document.
 
@@ -331,7 +348,13 @@ def process_record(
     if date_problem:
         issues.append(date_problem)
 
-    tokens = tokenize(" ".join(t for t in texts.values() if t), stopwords)
+    full_text = " ".join(t for t in texts.values() if t)
+    if normalization == NORMALIZATION_FINAL:
+        tokens = tokenize_final(full_text)
+    elif normalization == NORMALIZATION_M2:
+        tokens = tokenize(full_text, stopwords)
+    else:
+        raise ValueError(f"unknown normalization: {normalization!r}")
     if not tokens:
         issues.append("no_tokens")
 
@@ -348,10 +371,8 @@ def process_record(
     }
 
 # File helpers
-
 def iter_jsonl(path: Path) -> Iterator[tuple[int, dict | None]]:
     """Yield ``(line_number, record)`` for each non-blank line.
-
     ``record`` is ``None`` if the line is not a valid JSON object.
     """
     with path.open("r", encoding="utf-8") as handle:
@@ -377,7 +398,6 @@ def processed_path(out_dir: Path, split: str) -> Path:
     return out_dir / f"{split}_processed.jsonl"
 
 # Preprocessing one split
-
 @dataclass
 class SplitStats:
     split: str
@@ -389,7 +409,6 @@ class SplitStats:
     acns: list[str] = field(default_factory=list)
     issues: Counter = field(default_factory=Counter)
 
-
 def preprocess_split(
     split: str,
     source: Path,
@@ -397,6 +416,7 @@ def preprocess_split(
     first_doc_id: int,
     stopwords: frozenset[str] = STOPWORDS,
     limit: int | None = None,
+    normalization: str = NORMALIZATION_M2,
 ) -> SplitStats:
     """Stream ``source`` -> ``dest`` one record at a time (low memory)."""
     stats = SplitStats(split=split, source=source)
@@ -412,7 +432,7 @@ def preprocess_split(
             if raw is None:
                 stats.malformed += 1
                 continue
-            doc = process_record(raw, split, doc_id, stopwords)
+            doc = process_record(raw, split, doc_id, stopwords, normalization)
             out.write(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
             out.write("\n")
             stats.written += 1
@@ -424,8 +444,7 @@ def preprocess_split(
     tmp.replace(dest)  # only appears once fully written
     return stats
 
-# Audit (run again on the processed files)
-
+# Audit 
 def audit_processed(
     out_dir: Path,
     expected_acns: dict[str, list[str]],
@@ -487,7 +506,6 @@ def audit_processed(
     }
 
 # Full pipeline
-
 def run(
     raw_dir: Path = DEFAULT_RAW_DIR,
     out_dir: Path = DEFAULT_OUT_DIR,
@@ -495,6 +513,7 @@ def run(
     keep_stopwords: bool = False,
     limit: int | None = None,
     quiet: bool = False,
+    normalization: str = NORMALIZATION_FINAL,
 ) -> int:
     """Preprocess all three splits, audit the result, return a process exit code."""
 
@@ -519,13 +538,15 @@ def run(
     say("AeroTrace preprocessing")
     say(f"  raw dir      : {raw_dir}")
     say(f"  processed dir: {out_dir}")
+    say(f"  normalization: {normalization}")
     say()
 
     all_stats: dict[str, SplitStats] = {}
     next_id = 1
     for split in SPLITS:
         stats = preprocess_split(
-            split, sources[split], processed_path(out_dir, split), next_id, stopwords, limit
+            split, sources[split], processed_path(out_dir, split), next_id, stopwords, limit,
+            normalization,
         )
         all_stats[split] = stats
         next_id += stats.written
@@ -544,6 +565,7 @@ def run(
         issue_totals.update(st.issues)
 
     report = {
+        "normalization": normalization,
         "raw": {
             s: {
                 "source_file": st.source.name,
@@ -591,13 +613,23 @@ def main(argv: list[str] | None = None) -> int:
         default=MIN_UNIQUE_RECORDS,
         help="audit fails unless MORE than this many unique records remain",
     )
-    parser.add_argument("--keep-stopwords", action="store_true")
+    parser.add_argument(
+    "--keep-stopwords",
+    action="store_true",
+    help="Keep stopwords when using M2 normalization"
+    )
     parser.add_argument(
         "--limit", type=int, default=None, help="only process N records per split (dev runs)"
     )
+    parser.add_argument(
+        "--normalization",
+        choices=(NORMALIZATION_FINAL, NORMALIZATION_M2),
+        default=NORMALIZATION_FINAL,
+        help="'m2' reproduces the milestone 1-2 tokens",
+    )
     args = parser.parse_args(argv)
-    return run(args.raw_dir, args.out_dir, args.min_records, args.keep_stopwords, args.limit)
-
+    return run(args.raw_dir, args.out_dir, args.min_records, args.keep_stopwords,
+               args.limit, normalization=args.normalization)
 
 if __name__ == "__main__":
     sys.exit(main())

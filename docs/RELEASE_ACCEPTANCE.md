@@ -80,3 +80,33 @@ Verify, do not assume:
 
 The final report should distinguish measured values, target values,
 synthetic evidence, full-corpus evidence, and untested limitations.
+
+## Combined integration candidate (Dec 13)
+
+The integration branch preserves the original commits from #51, #52 and #53
+and keeps main unchanged until lead approval. The default runtime now
+requires the final processed directory and its successful final-normalization
+audit; it does not silently select milestone-2 data. Rebuild baseline files in
+a fresh final directory. Use a fresh delta directory when changing the baseline;
+do not reuse an old delta generation across different lexicon/document IDs.
+
+Run from backend:
+
+```powershell
+python -m pytest -q tests/test_final_integration.py
+python -m app.preprocessing --raw-dir ../data/raw --out-dir ../data/final/processed --normalization final
+python -m app.build_indexes --processed-dir ../data/final/processed --index-dir ../data/final/indexes
+python -m app.barrels --inverted-path ../data/final/indexes/inverted_index.jsonl --barrel-dir ../data/final/indexes/barrels
+python -m app.document_store --processed-dir ../data/final/processed --index-dir ../data/final/indexes
+python scripts/corpus_report.py --processed-dir ../data/final/processed --index-dir ../data/final/indexes
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Build the actual licensed FastText subset using SEMANTIC_SEARCH.md. The new
+cross-component tests deliberately generate a tiny artificial corpus and known
+vectors, then invoke the real preprocessing, index builders, barrels, catalog,
+Trie, semantic search, FastAPI and ingestion modules without mocking the API.
+These are integration correctness tests, NOT full-corpus/real-vector performance
+evidence. Public write authorization and baseline/delta compatibility across
+rebuilds still require deployment review. Keep the runtime on localhost until
+public write protection and deployment configuration are verified.
