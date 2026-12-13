@@ -1,6 +1,6 @@
 """Print the real numbers of a built corpus (run after building everything).
-
-    python scripts/corpus_report.py --processed-dir ../data/final/processed \ --index-dir ../data/final/indexes
+    python scripts/corpus_report.py --processed-dir ../data/final/processed \
+        --index-dir ../data/final/indexes
 """
 from __future__ import annotations
 
@@ -34,14 +34,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Report corpus facts.")
     parser.add_argument("--processed-dir", type=Path, required=True)
     parser.add_argument("--index-dir", type=Path, required=True)
+    parser.add_argument("--require-gates", action="store_true",
+                        help="exit 1 unless >45,000 ACNs and median >= 100 words (full runs)")
     args = parser.parse_args()
 
     acns, ids, words, tokens = set(), [], [], 0
+    split_counts = dict.fromkeys(SPLITS, 0)
     for split in SPLITS:
         for _, record in iter_jsonl(processed_path(args.processed_dir, split)):
             if str(record["acn"]).isdigit():
                 acns.add(record["acn"])
             ids.append(record["doc_id"])
+            split_counts[split] += 1
             words.append(len(" ".join(record.get(k, "") for k in TEXT_FIELDS).split()))
             tokens += record["token_count"]
 
@@ -62,17 +66,26 @@ def main() -> int:
                         "cpu": platform.processor()},
         "documents": len(ids),
         "unique_numeric_acns": len(acns),
-        "median_words_per_document": statistics.median(words),
+        "split_counts": split_counts,
+        # words in ALL searchable text fields combined (synopsis, both narratives,
+        # both callbacks), not narrative_1 alone
+        "median_searchable_words_per_document": statistics.median(words),
         "total_tokens": tokens,
         "unique_terms": len(Lexicon.load(args.index_dir / "lexicon.json")),
         "gate_over_45000_acns": len(acns) > 45000,
         "gate_median_100_words": statistics.median(words) >= 100,
+        "gates_required": args.require_gates,
         "file_bytes": sizes,
         "document_store": {"memory_held_mb": round(held / 1e6, 1),
                            "memory_peak_while_opening_mb": round(peak / 1e6, 1),
                            "metadata": timed_ms(store.metadata, sample),
                            "get": timed_ms(store.get, sample)},
     }, indent=2))
+    gates_ok = len(acns) > 45000 and statistics.median(words) >= 100
+    if args.require_gates and not gates_ok:
+        print("GATE FAIL: need >45,000 unique numeric ACNs and median >= 100 words",
+              file=sys.stderr)
+        return 1
     return 0
 
 if __name__ == "__main__":
