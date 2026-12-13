@@ -1,0 +1,2 @@
+# Optional local performance evidence tools; not a production dependency.
+psutil>=6,<8
