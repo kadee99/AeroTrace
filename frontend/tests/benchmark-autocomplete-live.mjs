@@ -63,7 +63,7 @@ try {
         const list=document.querySelector('#suggestions')
         if (!field || !list) throw Error('Search controls not found')
         window.__aerotraceTiming=new Promise((resolve,reject)=>{
-          let started=null, scheduled=false, observer
+          let started=null, scheduled=false, sawCleared=false, observer
           const cleanup=()=>{
             clearTimeout(timer)
             field.removeEventListener('input',onInput,true)
@@ -77,6 +77,8 @@ try {
           }
           const check=()=>{
             if(started===null || scheduled) return
+            if(list.hidden || field.getAttribute('aria-expanded')!=='true' || !list.querySelector('[role=option]')) sawCleared=true
+            if(!sawCleared) return
             const options=visibleOptions()
             if(!options.length || !options.every(term=>term.startsWith(expected))) return
             scheduled=true
@@ -92,7 +94,8 @@ try {
           const onInput=event=>{
             if(event.isTrusted && field.value===expected){
               started=performance.now()
-              // Ignore pre-input options; React clears them on the new query.
+              sawCleared=list.hidden || field.getAttribute('aria-expanded')!=='true' || !list.querySelector('[role=option]')
+              // Require a cleared dropdown before accepting the new result.
               queueMicrotask(check)
             }
           }
