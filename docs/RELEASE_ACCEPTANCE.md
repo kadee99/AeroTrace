@@ -10,7 +10,9 @@ retain outputs with commit SHA, dataset/index generation, platform and date.
 - Use the agreed final tokenizer for the initial corpus, queries and additions;
   preserve ordinary stopwords and one-letter words. Rebuild fresh indexes and
   barrels. Audit source-to-storage coverage, IDs and positions independently.
-- Verify >45,000 distinct ACNs and median narrative length >=100 words.
+- Verify >45,000 distinct numeric ACNs and median combined searchable-text
+  length >=100 words per document. This metric counts the combined searchable
+  text fields; it does not represent narrative_1 alone.
 - Keep generated corpus/indexes/vectors outside Git. Confirm the API reads the
   same snapshot as the independently audited processed files.
 
@@ -99,6 +101,7 @@ python -m app.build_indexes --processed-dir ../data/final/processed --index-dir 
 python -m app.barrels --inverted-path ../data/final/indexes/inverted_index.jsonl --barrel-dir ../data/final/indexes/barrels
 python -m app.document_store --processed-dir ../data/final/processed --index-dir ../data/final/indexes
 python scripts/corpus_report.py --processed-dir ../data/final/processed --index-dir ../data/final/indexes
+$env:AEROTRACE_LOCAL_WRITES = "1" # local ingestion demo only
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -122,9 +125,9 @@ node tests/browser-live.mjs
 
 This test owns local ports 8000 and 4179; stop any existing servers first.
 It starts a temporary generated corpus and artificial geometric vectors, builds
-real index files, runs the actual FastAPI backend and uses Chromium against
-the built frontend without intercepting API responses. Tests distinguish
-archive readiness from process connectivity, verify exact AND search,
+real index files, runs the actual FastAPI backend and uses Chromium against the
+built frontend without intercepting API responses. Tests distinguish archive
+readiness from process connectivity, verify exact AND search,
 semantic expansion labels, real autocomplete, pagination, report details,
 manual/TXT/JSON addition and new-term visibility. Temporary data is not
 included in production or committed. This gate is correctness evidence only;
@@ -133,3 +136,107 @@ full ASRS latency, RAM, semantic quality and public security remain separate.
 Public release is blocked until write authorization, origin/TLS controls,
 abuse protection and persistent storage are reviewed on the selected host.
 A local API readiness response is not a deployment approval.
+
+## Local submission guard
+
+Public runtime defaults to read-only: both submission endpoints and job status return 403, before request body parsing for the normal API paths. The local viva demo may explicitly set `AEROTRACE_LOCAL_WRITES=1` and bind to `127.0.0.1` only. Never set this flag on a public host or expose the local demo through a tunnel or proxy. Browser Origin filtering is defense in depth, not authentication; nonbrowser clients can omit or forge Origin. For public submission functionality, implement real authorization, rate limits and storage controls first. Keep the public deployment read-only until that work is verified. Existing UI submission controls may return a controlled 403 on a read-only host. Clear the environment variable after the local demo (`Remove-Item Env:AEROTRACE_LOCAL_WRITES`).
+
+## Final corpus build and verification evidence (Dec 13–14)
+
+The following results are from the existing final ASRS corpus and its
+verification run. The verification was run against the existing generated
+artifacts; it was not a fresh rebuild.
+
+### Corpus results
+
+| Measurement | Verified result |
+|---|---:|
+| Documents | 47,723 |
+| Distinct numeric ACNs | 47,723 |
+| Train documents | 38,655 |
+| Test documents | 4,773 |
+| Validation documents | 4,295 |
+| Median combined searchable words per document | 283 |
+| Total tokens | 16,968,683 |
+| Unique terms | 64,136 |
+| Inverted-index postings | 7,801,382 |
+| Barrels | 40 |
+
+### Acceptance results
+
+The full-corpus verification completed successfully:
+
+- Independent index audit: PASS.
+- Full dataset checked: true.
+- Barrel storage-and-reader acceptance: PASS.
+- Corpus report acceptance gates: PASS.
+- More than 45,000 distinct numeric ACNs: true.
+- Median combined searchable-text length of at least 100 words: true.
+- Final verification script: all steps passed.
+
+The corpus report measured the document store as follows during the
+verification run:
+
+| Operation | Median | P95 |
+|---|---:|---:|
+| Metadata access | 0.0022 ms | 0.0026 ms |
+| Document retrieval (`get`) | 0.1616 ms | 0.2824 ms |
+
+These are measurements from the verification run, not guaranteed performance
+for every machine or deployment.
+
+### Barrel and storage scope
+
+The barrel acceptance run checked storage and reader behavior. It reported:
+
+- 40 barrels.
+- 7,801,382 postings.
+- 12,828 reader batches checked.
+- Target barrel size: 4,194,304 bytes.
+- Selective I/O measurement: not performed.
+
+Therefore, this evidence supports the storage-and-reader acceptance scope;
+it must not be described as a completed selective-I/O performance test.
+
+### Environment and evidence files
+
+The verification environment reported:
+
+- Operating system: Windows 11.
+- Python: 3.14.5.
+- Architecture: Intel64.
+- Processor identifier: Intel64 Family 6 Model 140 Stepping 1.
+
+The exact source/build commit, verification commit and physical RAM reported
+by the operating system should be taken from the generated evidence summaries,
+not inferred from the current Git branch or a later commit.
+
+Evidence files retained outside Git:
+
+- `data/final/evidence/summary.json` — original build summary, when present.
+- `data/final/evidence/build_log.txt` — original build log, when present.
+- `data/final/evidence/verify_summary.json` — verification summary.
+- `data/final/evidence/verify_log.txt` — verification log.
+- `data/final/evidence/build_log.sanitized.txt` — sanitized build log, when
+  generated by the verification script.
+
+The generated corpus, processed files, indexes, barrels and evidence remain
+outside Git and must not be committed.
+
+### Scope and limitations
+
+This evidence establishes the reported full-corpus counts and the successful
+index, barrel and corpus-report gates for the existing final dataset generation.
+
+It does not establish:
+
+- Whole-process memory usage below the 2 GB release target.
+- Selective-I/O performance.
+- Browser keystroke-to-dropdown autocomplete latency.
+- Full-corpus semantic-search quality or real-vector performance.
+- Public deployment security, authorization or persistent-storage readiness.
+
+HTTP autocomplete measurements, if collected separately, must be labelled
+as HTTP measurements. They are not browser keystroke-to-dropdown timings.
+The full UI and public deployment gates remain subject to their respective
+tests and reviews.
