@@ -15,6 +15,7 @@ import platform
 import re
 import statistics
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 from urllib.parse import urlencode, urlsplit
@@ -111,8 +112,13 @@ def check_page(value: dict, query: str, page: int, expected: dict[int, str]) -> 
 
 
 def validate(base: str, corpus: dict, passes: int, timeout: float, fetch=http_json) -> dict:
-    if fetch(base, "/api/health", timeout).get("status") != "ok":
-        raise ValueError("API health check failed")
+    health = fetch(base, "/api/health", timeout)
+    if health.get("status") != "ok" or health.get("index_ready") is not True:
+        raise ValueError("API or searchable index is not ready")
+    stats = fetch(base, "/api/stats", timeout)
+    if (type(stats.get("document_count")) is not int
+            or stats["document_count"] != corpus["documents"]):
+        raise ValueError("Runtime document count does not match the audited corpus")
     groups = {}
     for query, expected in corpus["matches"].items():
         samples, baseline = [], None
@@ -140,8 +146,12 @@ def validate(base: str, corpus: dict, passes: int, timeout: float, fetch=http_js
         limit = 500 if word_count == 1 else 1500 if word_count == 5 else None
         groups[query] = {"words": word_count, "matches": len(expected),
                          "http_samples_ms": samples, "median_ms": statistics.median(samples),
-                         "max_ms": max(samples), "target_ms": limit,
+                         "p95_ms": sorted(samples)[math.ceil(0.95 * len(samples)) - 1],
+                         "first_ms": samples[0], "max_ms": max(samples), "target_ms": limit,
                          "all_samples_below_target": max(samples) < limit if limit else None}
+    after = fetch(base, "/api/stats", timeout)
+    if after.get("document_count") != corpus["documents"]:
+        raise ValueError("Runtime document count changed during acceptance")
     return groups
 
 
@@ -153,6 +163,7 @@ def main() -> int:
     parser.add_argument("--passes", type=int, default=5)
     parser.add_argument("--timeout", type=float, default=15)
     parser.add_argument("--allow-subset", action="store_true", help="Explicitly label subset validation")
+    parser.add_argument("--commit", help="Commit SHA of the running release candidate")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     queries = args.query or list(DEFAULT_QUERIES)
@@ -167,6 +178,9 @@ def main() -> int:
         parser.error("queries must be distinct and contain 1–5 normalized ASCII words")
     report = {"kind": "live_exact_search_acceptance", "base_url": args.base_url,
               "client_platform": platform.platform(), "passes": args.passes,
+              "measured_at_utc": datetime.now(timezone.utc).isoformat(),
+              "reported_release_commit": args.commit,
+              "p95_method": "nearest rank; small samples are smoke evidence",
               "scope": "HTTP exact search and detail; not semantic, memory, ingestion or browser latency",
               "passed": False}
     try:

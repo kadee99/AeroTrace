@@ -19,7 +19,9 @@ def write_corpus(root):
 def fixture_fetch(corpus, fault=None):
     def fetch(base, path, timeout):
         if path == "/api/health":
-            return {"status": "ok"}
+            return {"status": "ok", "index_ready": fault != "not_ready"}
+        if path == "/api/stats":
+            return {"document_count": corpus["documents"] + (1 if fault == "wrong_corpus" else 0)}
         if path.startswith("/api/documents/"):
             doc_id = int(path.rsplit("/", 1)[1])
             return {"doc_id": doc_id, "acn": str(doc_id + 100)}
@@ -54,10 +56,12 @@ def test_scan_and_validate(tmp_path):
     report = validate("http://fixture.invalid", corpus, 2, 1, fixture_fetch(corpus))
     assert report["runway"]["matches"] == 25
     assert len(report["runway"]["http_samples_ms"]) == 2
+    assert report["runway"]["first_ms"] == report["runway"]["http_samples_ms"][0]
+    assert report["runway"]["p95_ms"] == report["runway"]["max_ms"]
     assert report["missing"]["matches"] == 0
 
 
-@pytest.mark.parametrize("fault", ["overlap", "wrong_acn", "wrong_order", "wrong_total"])
+@pytest.mark.parametrize("fault", ["overlap", "wrong_acn", "wrong_order", "wrong_total", "not_ready", "wrong_corpus"])
 def test_bad_api_results_fail(tmp_path, fault):
     write_corpus(tmp_path)
     corpus = scan_corpus(tmp_path, ["runway"])
