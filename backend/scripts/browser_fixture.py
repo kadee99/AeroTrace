@@ -50,6 +50,7 @@ def main():
                           encoding="utf-8")
         build_filtered_vectors(source, [term for term, _ in Lexicon.load(indexes / "lexicon.json").items()], model)
         os.environ.update({
+            "AEROTRACE_LOCAL_WRITES": "1",
             "AEROTRACE_PROCESSED_DIR": str(processed),
             "AEROTRACE_INDEX_DIR": str(indexes),
             "AEROTRACE_DELTA_DIR": str(root / "delta"),
