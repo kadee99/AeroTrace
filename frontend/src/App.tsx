@@ -83,7 +83,7 @@ function FlightPlate() {
 export default function App() {
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<Mode>('exact')
-  const [health, setHealth] = useState<'checking'|'online'|'offline'>('checking')
+  const [health, setHealth] = useState<'checking'|'online'|'offline'|'ready'|'not-ready'>('checking')
   const [healthCheck, setHealthCheck] = useState(0)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [active, setActive] = useState(-1)
@@ -110,7 +110,7 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
     setHealth('checking')
-    api.health(controller.signal).then(() => setHealth('online')).catch(() => {
+    api.health(controller.signal).then(state => { if (!controller.signal.aborted) setHealth(state === 'connected' ? 'online' : state) }).catch(() => {
       if (!controller.signal.aborted) setHealth('offline')
     })
     return () => controller.abort()
@@ -192,7 +192,7 @@ export default function App() {
   return <div className="site">
     <header className="topbar">
       <button className="brand" onClick={home} aria-label="AeroTrace home"><span className="brand-glyph" aria-hidden="true"><img src="/recorder-mark.svg" alt="" width="84" height="64"/></span><span className="brand-name"><img className="brand-wordmark" src="/aerotrace-wordmark.svg" alt="" width="211" height="36"/><small>AVIATION SAFETY ARCHIVE</small></span></button>
-      <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><button type="button" className="health health-button" onClick={() => setHealthCheck(n => n + 1)} disabled={health === 'checking'} title="Checks API connectivity only, not index readiness"><i className={health}/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline · retry' : 'Connecting'}</button></div>
+      <div className="top-right"><AddReport onSearch={value => void runSearch(value, 'exact')}/><a className="edition" href="#source">Data &amp; source <ArrowDownRight size={13}/></a><button type="button" className="health health-button" onClick={() => setHealthCheck(n => n + 1)} disabled={health === 'checking'} title="Checks API connectivity and index readiness"><i className={health === 'ready' ? 'online' : health === 'not-ready' ? 'offline' : health}/>{health === 'ready' ? 'Archive ready' : health === 'not-ready' ? 'Index not ready · retry' : health === 'online' ? 'API connected' : health === 'offline' ? 'API offline · retry' : 'Connecting'}</button></div>
     </header>
     <main className={submitted ? 'workspace' : 'landing'}>
       {!submitted && <div className="hero"><div className="hero-copy"><div className="kicker"><span/> THE AVIATION SAFETY RECORD</div><h1><span className="headline-line"><span>Aviation.</span></span><span className="headline-line"><em>On record.</em></span></h1><p>Explore reported incidents, operational hazards and the circumstances behind them. Search the NASA Aviation Safety Reporting System archive.</p><div className="hero-index"><span>01 — SEARCH</span><span className="index-connector" aria-hidden="true"/><span>02 — INVESTIGATE</span></div></div><FlightPlate/></div>}
@@ -219,7 +219,7 @@ export default function App() {
         {loading && <div className="state-panel"><span className="loader"/><p>Reading the index…</p></div>}
         {error && <div className="state-panel error" role="alert"><CircleAlert size={24}/><h3>Search unavailable</h3><p>{error}</p><button className="secondary" onClick={() => void runSearch(submitted.query, submitted.mode, submitted.page)}>Retry search <ArrowRight size={15}/></button></div>}
         {result && !result.results.length && <div className="state-panel"><Search size={24}/><h3>{result.total ? 'No reports on this page' : 'No matching reports'}</h3><p>Try fewer words or a different aviation term.</p></div>}
-        {result && result.results.map((hit, i) => <article className="hit" key={hit.doc_id}><div className="hit-index">{String((result.page-1)*result.page_size+i+1).padStart(2,'0')}</div><div className="hit-content"><div className="hit-meta">ACN {hit.acn || '—'} <span>/</span> {hit.date || 'Undated'} {hit.category && <><span>/</span> {hit.category}</>}</div><h3><button onClick={e => void showReport(hit,e.currentTarget)}><Mark text={hit.title} terms={hit.matched_terms}/><ArrowUpRight size={17}/></button></h3><p><Mark text={hit.snippet} terms={hit.matched_terms}/></p><div className="matched">{hit.matched_terms.map(term => <span key={term}>{term}</span>)}</div></div><div className="score" title="Internal ranking score, not a probability">{hit.score.toFixed(3)}<small>RANK SCORE</small></div></article>)}
+        {result && result.results.map((hit, i) => <article className="hit" key={hit.doc_id}><div className="hit-index">{String((result.page-1)*result.page_size+i+1).padStart(2,'0')}</div><div className="hit-content"><div className="hit-meta">ACN {hit.acn || '—'} <span>/</span> {hit.date || 'Undated'} {hit.category && <><span>/</span> {hit.category}</>}</div><h3><button onClick={e => void showReport(hit,e.currentTarget)}><Mark text={hit.title} terms={[...new Set([...hit.matched_terms, ...(hit.expanded_terms ?? [])])]}/><ArrowUpRight size={17}/></button></h3><p><Mark text={hit.snippet} terms={[...new Set([...hit.matched_terms, ...(hit.expanded_terms ?? [])])]}/></p><div className="matched">{hit.matched_terms.map(term => <span key={term}>{result.mode === 'semantic' ? 'Concept: ' : ''}{term}</span>)}{(hit.expanded_terms ?? []).map(term => <span key={'related-' + term} className="related-term">Related: {term}</span>)}</div></div><div className="score" title="Internal ranking score, not a probability">{hit.score.toFixed(3)}<small>RANK SCORE</small></div></article>)}
         {result && pages > 1 && <nav className="pagination" aria-label="Result pages"><button className="secondary" disabled={result.page<=1} onClick={() => void runSearch(result.query,result.mode,result.page-1)}><ArrowLeft size={16}/> Previous</button><span>Page {result.page} of {number.format(pages)}</span><button className="secondary" disabled={result.page>=pages || result.page>=10000} onClick={() => void runSearch(result.query,result.mode,result.page+1)}>Next <ArrowRight size={16}/></button></nav>}
       </section>}
       {selected && <section className="report-panel" aria-label="Incident report"><div className="report-head"><div><div className="section-label"><FileText size={14}/> REPORT / {selected.acn}</div><h2 tabIndex={-1} ref={detailHeading}>{selected.title}</h2></div><button className="secondary" onClick={closeReport}><X size={18}/> Close</button></div>

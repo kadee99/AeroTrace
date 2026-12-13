@@ -273,3 +273,5 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 .brand-wordmark{display:block;width:180px;height:auto}
 .brand-name small{font-size:8.5px;letter-spacing:.12em;font-weight:500;margin-top:0}
 @media(max-width:640px){.brand{gap:5px}.brand-glyph{width:54px;height:41px}.brand-wordmark{width:150px}.brand-name small{font-size:7px;letter-spacing:.09em}}
+
+.matched .related-term{border:1px solid #a83b24;color:#a83b24;background:transparent}

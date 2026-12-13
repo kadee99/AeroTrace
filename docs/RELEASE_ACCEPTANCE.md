@@ -19,7 +19,7 @@ retain outputs with commit SHA, dataset/index generation, platform and date.
 From backend, with the real API running, before performing additions:
 
 ```powershell
-python scripts/validate_live_search.py --processed-dir ../data/processed --base-url http://127.0.0.1:8000 --passes 5 --output live-exact.json
+python scripts/validate_live_search.py --processed-dir ../data/final/processed --base-url http://127.0.0.1:8000 --passes 5 --output live-exact.json
 ```
 
 This read-only acceptance tool requires all three processed files, checks
@@ -54,7 +54,7 @@ formula itself, the whole-system memory limit, or browser responsiveness.
 | Trie | 3–5 suggestions when available, actual keystroke-to-display <100 ms | Pending integration |
 | Dynamic indexing | JSON, TXT, manual; committed IDs searchable <60 s; concurrent reads and restart persistence | Pending integration |
 | Memory | Whole process tree, including vectors and additions, under 2 GB at full scale | Pending measurement |
-| Full UI | Real backend, desktop/mobile, keyboard, report detail, search/ingestion errors | Mocked browser checks only |
+| Full UI | Real backend, desktop/mobile, keyboard, report detail, search/ingestion errors | Real-HTTP fixture gate; full ASRS browser validation pending |
 | Deployment | Public HTTPS URL, persistent data and reproducible install | Pending |
 
 ## 4. Security and release review
@@ -83,8 +83,8 @@ synthetic evidence, full-corpus evidence, and untested limitations.
 
 ## Combined integration candidate (Dec 13)
 
-The integration branch preserves the original commits from #51, #52 and #53
-and keeps main unchanged until lead approval. The default runtime now
+PR #54 merged the original commits from #51, #52 and #53 into main after
+lead approval and combined CI. The default runtime now
 requires the final processed directory and its successful final-normalization
 audit; it does not silently select milestone-2 data. Rebuild baseline files in
 a fresh final directory. Use a fresh delta directory when changing the baseline;
@@ -110,3 +110,26 @@ These are integration correctness tests, NOT full-corpus/real-vector performance
 evidence. Public write authorization and baseline/delta compatibility across
 rebuilds still require deployment review. Keep the runtime on localhost until
 public write protection and deployment configuration are verified.
+
+## Browser-to-disk regression gate
+
+Run the normal backend tests, then from frontend (with Python dependencies installed):
+
+```sh
+npm run build
+node tests/browser-live.mjs
+```
+
+This test owns local ports 8000 and 4179; stop any existing servers first.
+It starts a temporary generated corpus and artificial geometric vectors, builds
+real index files, runs the actual FastAPI backend and uses Chromium against
+the built frontend without intercepting API responses. Tests distinguish
+archive readiness from process connectivity, verify exact AND search,
+semantic expansion labels, real autocomplete, pagination, report details,
+manual/TXT/JSON addition and new-term visibility. Temporary data is not
+included in production or committed. This gate is correctness evidence only;
+full ASRS latency, RAM, semantic quality and public security remain separate.
+
+Public release is blocked until write authorization, origin/TLS controls,
+abuse protection and persistent storage are reviewed on the selected host.
+A local API readiness response is not a deployment approval.

@@ -2,7 +2,7 @@
 export type Mode = 'exact' | 'semantic'
 export type Hit = {
   doc_id: number; acn: string; title: string; snippet: string
-  date: string | null; category: string | null; score: number; matched_terms: string[]
+  date: string | null; category: string | null; score: number; matched_terms: string[]; expanded_terms?: string[]
 }
 export type SearchResponse = {
   query: string; mode: Mode; total: number; page: number; page_size: number
@@ -26,7 +26,8 @@ function isHit(v: unknown): v is Hit {
   return object(v) && integer(v.doc_id) && text(v.acn) && text(v.title) &&
     text(v.snippet) && optionalText(v.date) && optionalText(v.category) &&
     finite(v.score) && stringList(v.matched_terms) &&
-    v.matched_terms.length <= 32 && v.matched_terms.every(t => t.length > 0 && t.length <= 512)
+    v.matched_terms.length <= 32 && v.matched_terms.every(t => t.length > 0 && t.length <= 512) &&
+    (v.expanded_terms === undefined || (stringList(v.expanded_terms) && v.expanded_terms.length <= 10 && v.expanded_terms.every(t => t.length > 0 && t.length <= 512)))
 }
 
 // Per-request bounds cover the response body, not just response headers.
@@ -103,9 +104,10 @@ async function json(path: string, signal: AbortSignal, init: RequestInit = {}): 
   }
 }
 
-export async function health(signal: AbortSignal): Promise<void> {
+export async function health(signal: AbortSignal): Promise<'ready'|'not-ready'|'connected'> {
   const v = await json('/api/health', signal)
-  if (!object(v) || v.status !== 'ok') throw new Error('API health unavailable.')
+  if (!object(v) || v.status !== 'ok' || (v.index_ready !== undefined && typeof v.index_ready !== 'boolean')) throw new Error('API health unavailable.')
+  return v.index_ready === true ? 'ready' : v.index_ready === false ? 'not-ready' : 'connected'
 }
 
 export async function search(query: string, mode: Mode, page: number, signal: AbortSignal): Promise<SearchResponse> {
