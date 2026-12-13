@@ -1,12 +1,11 @@
-# Search UI handoff — first increment
+# Search UI handoff
 
-Related: #10, #11. The UI now sends real HTTP requests through the existing Vite
+Related: #8, #10, #11. The UI sends real HTTP requests through the existing Vite
 proxy or same-origin deployment. No canned results, artificial timing values,
-or fabricated document counts are used. Until #8 implements the routes, the UI
-shows an unavailable-service error. A successful health check indicates API
+or fabricated document counts are used. A successful health check indicates API
 process connectivity only, not index readiness.
 
-## API contract to confirm with #8
+## API contract implemented by #8
 - GET /api/search?q=...&mode=exact|semantic&page=1&page_size=20:
   response described in SEARCH_ENGINE_CONTRACT.md. Echo the original query,
   requested mode and page; return actual counts, engine elapsed_ms and ranked
@@ -17,8 +16,15 @@ process connectivity only, not index readiness.
 - GET /api/documents/{doc_id}: processed record (doc_id, acn, synopsis,
   narrative_1/2, callback_1/2, metadata). Null/absent optional text fields
   are permitted.
-- GET /api/health: {status:"ok", ...}. Stats/readiness and ingestion jobs
-  will be connected in the next increment after agreeing their schema.
+- GET /api/stats: actual document and lexicon counts plus component readiness.
+- GET /api/health: process status and index readiness are separate fields.
+- Errors use `{error:{code,message}}`; unavailable index/model capabilities
+  return 503 rather than fixture-backed responses.
+- POST /api/documents and POST /api/documents/upload return indexing jobs;
+  GET /api/jobs/{job_id} reports their real status. Manual entries accept
+  `{synopsis,narrative,date,category}` with optional `date` in `YYYY-MM`.
+  Uploads accept UTF-8 JSON objects or TXT up to 1 MiB; filenames are never
+  used as filesystem paths.
 
 ## Verification
 Run `npm install`, `npm run test`, `npm run build`, and `npm run dev` from
