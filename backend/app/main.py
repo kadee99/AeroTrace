@@ -43,7 +43,7 @@ class UploadBodyLimitMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (scope["type"] != "http" or scope["method"] != "POST"
-                or scope["path"] != "/api/documents/upload"):
+                or scope["path"] not in {"/api/documents", "/api/documents/upload"}):
             await self.app(scope, receive, send)
             return
 
