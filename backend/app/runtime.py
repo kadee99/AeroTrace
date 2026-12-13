@@ -1,6 +1,7 @@
 """Runtime loading and readiness for one immutable search snapshot."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 from pathlib import Path
@@ -103,10 +104,6 @@ def _data_paths() -> tuple[Path, Path]:
     final_root = data_root / "final"
     default_processed = final_root / "processed"
     default_indexes = final_root / "indexes"
-    if not default_processed.is_dir():
-        default_processed = data_root / "processed"
-    if not default_indexes.is_dir():
-        default_indexes = data_root / "indexes"
     processed = Path(os.environ.get("AEROTRACE_PROCESSED_DIR", default_processed))
     indexes = Path(os.environ.get("AEROTRACE_INDEX_DIR", default_indexes))
     return processed, indexes
@@ -114,19 +111,21 @@ def _data_paths() -> tuple[Path, Path]:
 
 def load_service() -> SnapshotService:
     """Load real on-disk modules; never substitute fixture-backed data."""
-    from app import preprocessing
-
-    normalizer = getattr(preprocessing, "tokenize_final", None)
-    if not callable(normalizer):
-        raise RuntimeError("the final corpus tokenizer is unavailable")
+    from app.query_normalizer import normalize_query as normalizer
 
     from app.autocomplete import Autocomplete
     from app.document_store import DocumentStore
 
     processed_dir, index_dir = _data_paths()
+    # Never silently serve an old stopword-stripped corpus with the final query policy.
+    audit = json.loads((processed_dir / "audit_report.json").read_text(encoding="utf-8"))
+    if audit.get("normalization") != "final" or audit.get("processed", {}).get("passed") is not True:
+        raise RuntimeError("the final normalized corpus has not passed preprocessing audit")
     lexicon = Lexicon.load(index_dir / "lexicon.json")
     postings = BarrelIndex.open(index_dir / "barrels")
     documents = DocumentStore.open(processed_dir, index_dir)
+    if documents.count != audit['processed']['total_records']:
+        raise RuntimeError('catalog count does not match preprocessing audit')
     autocomplete = Autocomplete.from_lexicon(lexicon, postings.doc_freq)
     engine = SearchEngine(
         lexicon,
