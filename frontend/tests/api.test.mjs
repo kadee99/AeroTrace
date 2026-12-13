@@ -145,3 +145,16 @@ test('server error response exposes controlled status but not raw internals', ()
   await assert.rejects(api.uploadReport(new File(['x'],'report.txt'),signal), err =>
     err instanceof api.ApiError && err.status===413 && /upload limit/.test(err.message) && !err.message.includes('secret'))
 }))
+
+test('health distinguishes index readiness from connectivity', async () => {
+  for(const [body,expected] of [[{status:'ok',index_ready:true},'ready'],[{status:'ok',index_ready:false},'not-ready'],[{status:'ok'},'connected']]){
+    await withFetch(()=>response(body),async()=>assert.equal(await api.health(signal),expected))
+  }
+  await withFetch(()=>response({status:'ok',index_ready:'yes'}),async()=>assert.rejects(api.health(signal),/unavailable/))
+})
+
+test('semantic result expansions are preserved and bounded', async () => {
+  const semantic={...result,mode:'semantic',results:[{...hit,expanded_terms:['motor']}]}
+  await withFetch(()=>response(semantic),async()=>assert.deepEqual(await api.search(result.query,'semantic',1,signal),semantic))
+  await withFetch(()=>response({...semantic,results:[{...hit,expanded_terms:[42]}]}),async()=>assert.rejects(api.search(result.query,'semantic',1,signal),/incompatible/))
+})
