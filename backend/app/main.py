@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI, File, HTTPException, Path as ApiPath, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Path as ApiPath, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -35,6 +36,43 @@ _UPLOAD_TOO_LARGE = {
     }
 }
 _UPLOAD_TOO_LARGE_BODY = json.dumps(_UPLOAD_TOO_LARGE, separators=(",", ":")).encode("utf-8")
+
+
+_LOCAL_WRITE_ORIGINS = frozenset({
+    "http://localhost:5173", "http://127.0.0.1:5173",
+    "http://localhost:4179", "http://127.0.0.1:4179",
+    "http://localhost:8000", "http://127.0.0.1:8000",
+})
+
+
+class LocalWriteGuard:
+    """Reject public submissions before parsing or buffering request bodies."""
+
+    def __init__(self, app: ASGIApp, *, enabled: bool):
+        self.app = app
+        self.enabled = enabled
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            path = scope["path"].rstrip("/")
+            protected = (
+                scope["method"] == "POST"
+                and path in {"/api/documents", "/api/documents/upload"}
+            ) or (scope["method"] == "GET" and path.startswith("/api/jobs/"))
+            if protected:
+                origins = [value for name, value in scope.get("headers", [])
+                           if name.lower() == b"origin"]
+                if not self.enabled or (
+                    origins and (len(origins) != 1 or
+                                 origins[0].decode("latin-1") not in _LOCAL_WRITE_ORIGINS)
+                ):
+                    response = JSONResponse(status_code=403, content={
+                        "error": {"code": "write_access_denied",
+                                  "message": "Report submission is restricted to the local demo."}
+                    })
+                    await response(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
 
 
 class UploadBodyLimitMiddleware:
@@ -112,8 +150,19 @@ class ManualDocument(BaseModel):
     date: str | None = None
     category: str | None = Field(default=None, max_length=200)
 
-def create_app(provider: ServiceProvider | None = None) -> FastAPI:
+def create_app(
+    provider: ServiceProvider | None = None, *, local_writes: bool | None = None
+) -> FastAPI:
     runtime = provider or RuntimeProvider()
+    writes_enabled = (
+        os.environ.get("AEROTRACE_LOCAL_WRITES") == "1"
+        if local_writes is None else local_writes
+    )
+
+    def require_local_writes() -> None:
+        # Route-level backstop even if the application is mounted under a prefix.
+        if not writes_enabled:
+            raise HTTPException(status_code=403, detail="Report submission is restricted to the local demo.")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -130,6 +179,7 @@ def create_app(provider: ServiceProvider | None = None) -> FastAPI:
     )
     application.state.runtime = runtime
     application.add_middleware(UploadBodyLimitMiddleware)
+    application.add_middleware(LocalWriteGuard, enabled=writes_enabled)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -247,7 +297,7 @@ def create_app(provider: ServiceProvider | None = None) -> FastAPI:
     def stats() -> dict:
         return runtime.current().stats()
 
-    @application.post("/api/documents", status_code=202)
+    @application.post("/api/documents", status_code=202, dependencies=[Depends(require_local_writes)])
     def submit_manual(report: ManualDocument) -> dict:
         synopsis, narrative = report.synopsis.strip(), report.narrative.strip()
         if not synopsis or not narrative:
@@ -261,7 +311,7 @@ def create_app(provider: ServiceProvider | None = None) -> FastAPI:
             "category": report.category.strip() or None if report.category else None,
         })
 
-    @application.post("/api/documents/upload", status_code=202)
+    @application.post("/api/documents/upload", status_code=202, dependencies=[Depends(require_local_writes)])
     async def upload_document(file: UploadFile = File(...)) -> dict:
         filename = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
         parts = filename.rsplit(".", 1)
@@ -285,7 +335,7 @@ def create_app(provider: ServiceProvider | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail="The upload must be valid UTF-8 JSON or TXT.") from None
         return runtime.current().submit_upload(extension[1:], content)
 
-    @application.get("/api/jobs/{job_id}")
+    @application.get("/api/jobs/{job_id}", dependencies=[Depends(require_local_writes)])
     def job(job_id: str = ApiPath(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")) -> dict:
         result = runtime.current().job(job_id)
         if result is None:
