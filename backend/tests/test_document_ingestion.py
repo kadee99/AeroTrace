@@ -290,3 +290,34 @@ def test_failed_pointer_publication_keeps_old_snapshot_and_allows_retry(tmp_path
         assert published[-1].search("hydraulic flight", mode="exact", page=1, page_size=10)["total"] == 1
     finally:
         ingestor.close()
+
+
+def test_duplicate_asrs_acn_is_rejected_after_restart(tmp_path, monkeypatch):
+    source = {
+        "acn_num_ACN": "7654321",
+        "Report 1.2_Synopsis": "Weather observation",
+        "Report 1_Narrative": "The aircraft encountered a weather event.",
+    }
+    payload = json.dumps(source).encode("utf-8")
+    ingestor, _, _ = make_ingestor(tmp_path, monkeypatch)
+    try:
+        first = ingestor.submit_upload("json", payload)
+        result = wait_for_terminal(ingestor, first["job_id"])
+        assert result["status"] == "succeeded"
+        doc_id = result["doc_id"]
+    finally:
+        ingestor.close()
+
+    restarted, _, published = make_ingestor(tmp_path, monkeypatch)
+    try:
+        before = published[-1]
+        assert before.document(doc_id)["acn"] == "7654321"
+        assert before.documents.count == 2
+        duplicate = restarted.submit_upload("json", payload)
+        rejected = wait_for_terminal(restarted, duplicate["job_id"])
+        assert rejected["status"] == "failed"
+        assert "already exists" in rejected["error"]
+        assert published[-1].documents.count == before.documents.count
+        assert published[-1].delta.generation == before.delta.generation
+    finally:
+        restarted.close()
