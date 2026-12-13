@@ -99,6 +99,7 @@ python -m app.build_indexes --processed-dir ../data/final/processed --index-dir 
 python -m app.barrels --inverted-path ../data/final/indexes/inverted_index.jsonl --barrel-dir ../data/final/indexes/barrels
 python -m app.document_store --processed-dir ../data/final/processed --index-dir ../data/final/indexes
 python scripts/corpus_report.py --processed-dir ../data/final/processed --index-dir ../data/final/indexes
+$env:AEROTRACE_LOCAL_WRITES = "1" # local ingestion demo only
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -133,3 +134,7 @@ full ASRS latency, RAM, semantic quality and public security remain separate.
 Public release is blocked until write authorization, origin/TLS controls,
 abuse protection and persistent storage are reviewed on the selected host.
 A local API readiness response is not a deployment approval.
+
+## Local submission guard
+
+Public runtime defaults to read-only: both submission endpoints and job status return 403, before request body parsing for the normal API paths. The local viva demo may explicitly set `AEROTRACE_LOCAL_WRITES=1` and bind to `127.0.0.1` only. Never set this flag on a public host or expose the local demo through a tunnel or proxy. Browser Origin filtering is defense in depth, not authentication; nonbrowser clients can omit or forge Origin. For public submission functionality, implement real authorization, rate limits and storage controls first. Keep the public deployment read-only until that work is verified. Existing UI submission controls may return a controlled 403 on a read-only host. Clear the environment variable after the local demo (`Remove-Item Env:AEROTRACE_LOCAL_WRITES`).
