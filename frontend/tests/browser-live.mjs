@@ -87,6 +87,10 @@ try {
   await modal.getByRole('button',{name:'Submit for indexing'}).click()
   await modal.getByText('Indexed successfully',{exact:true}).waitFor()
   await modal.getByRole('button',{name:'Close add report'}).click()
+  await modal.waitFor({state:'hidden'})
+  // Wait for the dialog's scheduled focus restoration before interacting again.
+  await page.waitForFunction(()=>document.activeElement?.classList.contains('add-trigger'))
+  await input.click()
   await input.fill('zebra')
   await page.getByRole('option',{name:'zebratrace',exact:true}).waitFor()
   for(const term of ['zebratrace','foxtrace','owlsignal']) await search(term,'Exact',1)
