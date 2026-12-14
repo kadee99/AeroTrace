@@ -253,3 +253,36 @@ def test_randomized_exact_query_and_paging_against_brute_force(tmp_path):
                  for p in range(1, (len(expected) + 6) // 7 + 2)]
         assert all(p["total"] == len(expected) for p in pages)
         assert [row for p in pages for row in p["results"]] == result["results"]
+
+
+def test_rank_cache_reuses_rankings_but_loads_fresh_page_records(engine):
+    first = engine.search("runway", page_size=1)
+    second = engine.search("runway", page=2, page_size=1)
+    assert first["total"] == second["total"] == 4
+    assert first["results"][0]["doc_id"] != second["results"][0]["doc_id"]
+    assert len(engine.postings.batches) == 1
+    assert len(engine.documents.record_reads) == 2
+    first["results"][0]["score"] = -1
+    assert engine.search("runway", page_size=1)["results"][0]["score"] >= 0
+
+
+def test_rank_cache_is_bounded_and_does_not_cache_deep_pages(engine):
+    from app.search_engine import RANK_CACHE_QUERIES
+    for i in range(RANK_CACHE_QUERIES + 1):
+        assert engine.search(f"unknown{i}")["total"] == 0
+    assert len(engine._rank_cache) == RANK_CACHE_QUERIES
+    assert ("unknown0",) not in engine._rank_cache
+    assert engine.search("runway", page=101, page_size=1)["total"] == 4
+    assert ("runway",) not in engine._rank_cache
+
+
+def test_rank_cache_does_not_change_query_order_or_score(engine):
+    normal = engine.search("engine runway")
+    reverse = engine.search("runway engine")
+    assert [r["doc_id"] for r in normal["results"]] == [r["doc_id"] for r in reverse["results"]]
+    assert all(r["matched_terms"] == ["runway", "engine"] for r in reverse["results"])
+
+
+def test_known_term_without_postings_returns_empty(engine):
+    engine.lexicon.add_term("unused")
+    assert engine.search("unused")["total"] == 0
