@@ -41,6 +41,39 @@ jobs:
           curl -fsS 'http://127.0.0.1:8000/api/suggest?prefix=run' | python -c 'import json,sys; d=json.load(sys.stdin); assert 3 <= len(d["suggestions"]) <= 5'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/documents)" = 403
           docker stats --no-stream aerotrace-azure
+      - name: Validate authenticated contributions and durable container restart
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv /tmp/aerotrace-cloud-test
+          /tmp/aerotrace-cloud-test/bin/pip install 'httpx>=0.27,<1' --quiet
+          mkdir -p /tmp/aerotrace-test-delta
+          sudo chown 10001:10001 /tmp/aerotrace-test-delta
+          export AEROTRACE_TEST_CODE="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$AEROTRACE_TEST_CODE"
+          docker run -d --name aerotrace-contrib --memory=1g --cpus=.5 \
+            -p 127.0.0.1:8000:8000 -v /tmp/aerotrace-test-delta:/state/delta \
+            -e AEROTRACE_SUBMISSION_CODE="$AEROTRACE_TEST_CODE" \
+            -e AEROTRACE_SUBMISSION_ORIGIN=https://archive.example aerotrace:azure
+          trap 'docker logs --tail 150 aerotrace-contrib; docker rm -f aerotrace-contrib' EXIT
+          ready() {
+            for i in $(seq 1 180); do
+              if curl -fsS http://127.0.0.1:8000/api/stats >/dev/null 2>&1 &&
+                 curl -fsS http://127.0.0.1:8000/api/submission/access | python -c 'import json,sys; assert json.load(sys.stdin)["mode"] == "code"' 2>/dev/null; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          ready
+          /tmp/aerotrace-cloud-test/bin/python backend/scripts/check_authorized_cloud.py --output /tmp/authorized-cloud.json
+          docker restart aerotrace-contrib
+          ready
+          /tmp/aerotrace-cloud-test/bin/python backend/scripts/check_authorized_cloud.py --output /tmp/authorized-cloud.json --verify-restart
+          docker stats --no-stream aerotrace-contrib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: authorized-container-evidence
+          path: /tmp/authorized-cloud.json
       - name: Publish tested image to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
