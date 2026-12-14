@@ -24,6 +24,7 @@ If data/final already contains an audited corpus, verify it instead of
 overwriting it. Otherwise build from scratch (repository root):
 
 ```powershell
+$env:PYTHONPATH = Join-Path (Get-Location) "backend"
 Push-Location backend
 ..\.venv\Scripts\python.exe scripts/run_final_build.py --raw-dir ../data/raw --final-dir ../data/final
 ..\.venv\Scripts\python.exe scripts/build_semantic_vectors.py --source ../data/embeddings/wiki-news-300d-1M.vec --lexicon ../data/final/indexes/lexicon.json --output ../data/embeddings/fasttext-aerotrace.npz
