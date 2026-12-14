@@ -90,4 +90,4 @@ Save copies of evidence before GitHub Actions retention expires. Run
 the complete offline demo at least once after dependencies/data are installed.
 
 Stop both servers with Ctrl+C. Clear AEROTRACE_LOCAL_WRITES in the backend
-terminal. The separate Azure public deployment is read-only; use this loopback-only runbook for the write-enabled viva demonstration.
+terminal. The separate Azure public deployment has private-code contribution access; this loopback-only runbook remains the independent offline viva demonstration.
