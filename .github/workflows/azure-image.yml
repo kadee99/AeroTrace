@@ -23,14 +23,17 @@ jobs:
         run: |
           set -euo pipefail
           docker run -d --name aerotrace-azure --memory=2g --cpus=1 -p 127.0.0.1:8000:8000 aerotrace:azure
-          trap 'docker logs --tail 30 aerotrace-azure; docker rm -f aerotrace-azure' EXIT
+          trap 'docker logs --tail 250 aerotrace-azure; docker rm -f aerotrace-azure' EXIT
+          docker exec aerotrace-azure test -r /vectors/fasttext-aerotrace.npz
           ready=0
           for i in $(seq 1 180); do
             if curl -fsS http://127.0.0.1:8000/api/stats | python -c 'import json,sys; v=json.load(sys.stdin); assert v["document_count"] == 47723 and v["semantic_ready"] and v["autocomplete_ready"]' 2>/dev/null; then ready=1; break; fi
             sleep 1
           done
+          curl -fsS http://127.0.0.1:8000/api/stats || true
           test "$ready" = 1
-          curl -fsS http://127.0.0.1:8000/ | grep -q '<html'
+          curl -fsS http://127.0.0.1:8000/ -o /tmp/aerotrace-index.html
+          grep -q '<html' /tmp/aerotrace-index.html
           curl -fsS 'http://127.0.0.1:8000/api/search?q=runway&mode=exact' | python -c 'import json,sys; d=json.load(sys.stdin); assert d["total"] == 19715 and d["results"]'
           curl -fsS 'http://127.0.0.1:8000/api/search?q=engine&mode=semantic' | python -c 'import json,sys; d=json.load(sys.stdin); assert d["total"] > 0 and d["results"]'
           curl -fsS 'http://127.0.0.1:8000/api/suggest?prefix=run' | python -c 'import json,sys; d=json.load(sys.stdin); assert 3 <= len(d["suggestions"]) <= 5'
