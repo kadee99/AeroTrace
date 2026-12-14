@@ -10,6 +10,7 @@ import math
 import re
 from bisect import bisect_left
 from operator import itemgetter
+from functools import lru_cache
 from time import perf_counter
 from typing import Callable, Iterable, Iterator, Protocol
 
@@ -98,6 +99,12 @@ def _categories(meta: dict) -> list[str]:
     return values
 
 
+@lru_cache(maxsize=4096)
+def _category_tokens(categories: tuple[str, ...]) -> frozenset[str]:
+    """Cache only small category labels, never documents or posting lists."""
+    return frozenset(re.findall(r"[a-z0-9]+", " ".join(categories).lower()))
+
+
 def ranking_signals(hits: list[Posting], metadata: dict,
                     query_terms: set[str]) -> dict[str, float]:
     """Bounded signals in [0,1], using actual indexed token positions.
@@ -113,13 +120,18 @@ def ranking_signals(hits: list[Posting], metadata: dict,
     length = metadata.get("token_count", meta.get("token_count"))
     if type(length) is not int or length <= 0:
         raise SearchDataError("missing or invalid document token_count")
-    freq = sum(tf / (tf + 1 + length / 200) for _, tf, _ in hits) / len(hits)
-    first = [positions[0] for _, _, positions in hits]
-    early = sum(1 / (1 + position / 20) for position in first) / len(first)
-    span = max(first) - min(first)
-    proximity = 1 / (1 + max(0, span - len(first) + 1) / 10)
-    positional = early if len(first) == 1 else (early + proximity) / 2
-    category_tokens = set(re.findall(r"[a-z0-9]+", " ".join(_categories(meta)).lower()))
+    if len(hits) == 1:
+        _, tf, positions = hits[0]
+        freq = tf / (tf + 1 + length / 200)
+        positional = 1 / (1 + positions[0] / 20)
+    else:
+        freq = sum(tf / (tf + 1 + length / 200) for _, tf, _ in hits) / len(hits)
+        first = [positions[0] for _, _, positions in hits]
+        early = sum(1 / (1 + position / 20) for position in first) / len(first)
+        span = max(first) - min(first)
+        proximity = 1 / (1 + max(0, span - len(first) + 1) / 10)
+        positional = (early + proximity) / 2
+    category_tokens = _category_tokens(tuple(_categories(meta)))
     category = len(query_terms & category_tokens) / len(query_terms)
     date = _date(meta)
     recency = 0.0 if date is None else ((date[0] - 1976) * 12 + date[1]) / (125 * 12)
