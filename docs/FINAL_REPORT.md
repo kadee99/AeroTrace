@@ -25,3 +25,8 @@ Full rebuild and independent audit, real vectors, exact retrieval oracle and all
 
 ## Submission and outstanding checks
 Complete code and documentation are required on Dec 16 (course description pp. 4–9). The project is a tested release candidate with a verified public URL. Before LMS submission/viva, rehearse full-scale local offline execution, benchmark on laptop including total runtime memory, verify all local UI paths and verify final archive against LMS instructions. Do not fabricate missing tests. Raw source data, generated indexes, embeddings, dependencies and secrets are not in the Git archive; retrieve/build from the documented sources. Download actual evidence from the linked runs before retention expires. See LOCAL_VIVA_RUNBOOK.md, RELEASE_ACCEPTANCE.md and AZURE_DEPLOYMENT.md. References: course description, original proposal, NASA ASRS / Hugging Face dataset, FastText English vectors and original paper, repository history and linked CI runs.
+
+
+## Laptop acceptance update (14 December)
+
+The planned laptop checks are complete; see [LAPTOP_ACCEPTANCE.md](LAPTOP_ACCEPTANCE.md) for measured exact and semantic retrieval, isolated application memory, document addition and persistence, and browser cold-start limitations. All actual evidence is retained in the submission package. Public UI refinement is separate from the measured baseline; repeat live smoke after deploying the new image.
