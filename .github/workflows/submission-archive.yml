@@ -1,0 +1,43 @@
+name: Final submission source archive
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/submission-archive.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/submission-archive.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive complete tracked source
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/submission
+          git archive --format=zip --prefix=AeroTrace/ -o /tmp/submission/AeroTrace_Source.zip HEAD
+          git rev-parse HEAD > /tmp/submission/source-revision.txt
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/submission/AeroTrace_Source.zip') as z:
+              assert z.testzip() is None
+              files = z.namelist()
+              required = ['README.md', 'backend/app/search_engine.py', 'backend/app/barrels.py',
+                          'backend/app/document_ingestion.py','frontend/package.json',
+                          'docs/FINAL_REPORT.md','docs/LOCAL_VIVA_RUNBOOK.md','docs/AZURE_DEPLOYMENT.md']
+              assert all('AeroTrace/'+p in files for p in required)
+              assert not any('/data/raw/' in n or '/data/final/' in n or '/data/embeddings/' in n or '/.env' in n for n in files)
+              print('Verified', len(files), 'archive entries')
+          PY
+          sha256sum /tmp/submission/AeroTrace_Source.zip > /tmp/submission/source-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroTrace-final-source
+          path: /tmp/submission/
+          retention-days: 30

@@ -8,7 +8,7 @@
 - Python: 3.14.5
 - Operating System: Windows 11
 - CPU: Intel64 Family 6 Model 140 Stepping 1
-- Installed RAM: [Insert actual RAM]
+- Installed RAM: Not recorded in original contributor report
 
 ## 2. Dataset Statistics
 
@@ -16,14 +16,14 @@
 |---|---:|
 | Total documents | 47,723 |
 | Unique ACN IDs | 47,723 |
-| Median document length | 283 words |
+| Median combined searchable-text length | 283 words |
 | Unique terms | 64,136 |
 | Total tokens | 16,968,683 |
 | Inverted-index postings | 7,801,382 |
 
 Both corpus requirements passed:
 - More than 45,000 unique ACNs.
-- Median document length above 100 words.
+- Median combined searchable-text length above 100 words.
 
 ## 3. Build Pipeline Results
 
@@ -89,3 +89,5 @@ Raw dataset and generated indexes are excluded from this PR.
 The full-corpus preprocessing, index generation, independent index audit, barrel acceptance and backend Trie performance benchmark completed successfully using the real dataset of 47,723 documents.
 
 HTTP and browser autocomplete latency measurements remain part of subsequent integration testing.
+
+**Evidence clarification (14 December):** The original build commit and installed RAM were not recorded. The independent CI full rebuild and acceptance run 49244165605 supersedes this earlier contributor-reported benchmark for release verification. See FINAL_REPORT.md. The listed step durations sum to 304.4 seconds.

@@ -1,0 +1,51 @@
+name: Azure live smoke
+on:
+  push:
+    branches: [feat/kareem/azure-image]
+    paths: ['.github/workflows/azure-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE: https://aerotrace.jollygrass-3285578d.uaenorth.azurecontainerapps.io
+    steps:
+      - name: Check public HTTPS and real search capabilities
+        run: |
+          python - <<'PY'
+          import json, os, time
+          from urllib.request import urlopen, Request
+          from urllib.error import HTTPError
+          base = os.environ["BASE"]
+          def read(path):
+              with urlopen(base + path, timeout=60) as r:
+                  return json.load(r)
+          health = read("/api/health")
+          assert health["index_ready"] is True, health
+          stats = read("/api/stats")
+          assert stats["document_count"] == 47723 and stats["semantic_ready"] and stats["autocomplete_ready"], stats
+          print("Health and corpus:", json.dumps(stats), flush=True)
+          with urlopen(base + "/", timeout=60) as r:
+              assert "<html" in r.read(100000).decode().lower()
+          start = time.monotonic()
+          exact = read("/api/search?q=runway&mode=exact&page_size=2")
+          assert exact["total"] == 19715 and len(exact["results"]) == 2
+          print("Exact count:", exact["total"], "public HTTP ms:", round((time.monotonic()-start)*1000, 2))
+          semantic = read("/api/search?q=engine&mode=semantic&page_size=2")
+          assert semantic["total"] > 0 and semantic["results"]
+          print("Semantic count:", semantic["total"])
+          suggestions = read("/api/suggest?prefix=run")
+          assert 3 <= len(suggestions["suggestions"]) <= 5
+          print("Autocomplete:", suggestions["suggestions"])
+          detail = read("/api/documents/" + str(exact["results"][0]["doc_id"]))
+          assert detail["doc_id"] == exact["results"][0]["doc_id"]
+          try:
+              urlopen(Request(base + "/api/documents", data=b"{}", headers={"Content-Type":"application/json"}, method="POST"), timeout=30)
+              raise AssertionError("Public write unexpectedly accepted")
+          except HTTPError as e:
+              assert e.code == 403, e.code
+          print("Public writes denied; live checks passed")
+          PY

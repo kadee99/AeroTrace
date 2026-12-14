@@ -2,7 +2,7 @@
 
 A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace is designed to explore NASA Aviation Safety Reporting System incident narratives through custom, file-based search indexes and a premium aviation-inspired interface.
 
-**Current state:** Preprocessing, lexicon, forward/inverted indexes, disk barrels, exact retrieval and ranking are implemented. The backend exposes REST routes for search, suggestions, document details, statistics and submissions. Search requires the final corpus/catalog and Trie; semantic vectors and nonblocking document indexing are separate readiness-gated capabilities. Synthetic scaling and mocked browser tests are not full-system performance evidence.
+**Final release (14 December 2026):** Full 47,723-report corpus rebuilt and independently audited; exact and semantic retrieval, ranking, Trie autocomplete, local dynamic ingestion and restart persistence passed full-corpus CI. The read-only cloud deployment is live on Azure Container Apps: [Open AeroTrace](https://aerotrace.jollygrass-3285578d.uaenorth.azurecontainerapps.io/). Local full-scale performance rehearsal remains before the viva. See [final technical report](docs/FINAL_REPORT.md) and [local setup](docs/LOCAL_VIVA_RUNBOOK.md).
 
 ## Group members and agreed primary ownership
 
@@ -21,6 +21,8 @@ NASA ASRS collection distributed on [Hugging Face](https://huggingface.co/datase
 The uploader declares Apache-2.0; attribute NASA ASRS and the uploader and respect any applicable upstream conditions. **Do not publish raw reports in this repository.**
 
 ## Local setup
+
+For the complete reproducible build and Windows viva procedure, start with [LOCAL_VIVA_RUNBOOK.md](docs/LOCAL_VIVA_RUNBOOK.md).
 
 Requirements: Python 3.12 and Node 22 recommended (the CI versions), Git.
 
@@ -66,6 +68,10 @@ npm run test:browser
 The browser smoke suite requires installed Google Chrome and mocks API responses. `node tests/browser-live.mjs` exercises the actual HTTP backend with a temporary synthetic fixture; stop existing servers on ports 8000 and 4179 before running it. Neither test establishes full-corpus performance. For actual API validation, follow the [release acceptance guide](docs/RELEASE_ACCEPTANCE.md).
 
 ## Documentation
+
+- [Final technical report and evidence](docs/FINAL_REPORT.md)
+- [Azure deployment and operating notes](docs/AZURE_DEPLOYMENT.md)
+- [Local viva runbook](docs/LOCAL_VIVA_RUNBOOK.md)
 
 - [Final release acceptance guide](docs/RELEASE_ACCEPTANCE.md)
 - [Full-scale latency and memory evidence protocol](docs/FULL_SCALE_EVIDENCE.md)

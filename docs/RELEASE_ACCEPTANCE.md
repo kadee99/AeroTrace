@@ -1,6 +1,6 @@
-# Final release acceptance — working checklist
+# Final release acceptance — protocol and verified status
 
-This checklist is not a claim that the release has passed. Issue #11 is the
+The original checklist below is retained as the reproducible protocol. The 14 December release results are recorded in [FINAL_REPORT.md](FINAL_REPORT.md) and [AZURE_DEPLOYMENT.md](AZURE_DEPLOYMENT.md). Full-corpus CI and public smoke passed; laptop whole-system measurement and LMS handoff remain pending. Historical checklist rows are not the current status. Issue #11 is the
 ownership and schedule source. Run the actual gates on the release candidate;
 retain outputs with commit SHA, dataset/index generation, platform and date.
 
@@ -240,3 +240,7 @@ HTTP autocomplete measurements, if collected separately, must be labelled
 as HTTP measurements. They are not browser keystroke-to-dropdown timings.
 The full UI and public deployment gates remain subject to their respective
 tests and reviews.
+
+## 14 December release result
+
+All gates in run [49244165605](https://github.com/kadee99/AeroTrace/actions/runs/49244165605) passed on the full corpus, including restart. Azure image validation and public smoke passed in runs 49271592873 and 49278461481. Public write routes remain disabled. Refer to FINAL_REPORT.md for exact evidence and remaining scope limitations.

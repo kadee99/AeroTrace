@@ -1,8 +1,8 @@
-`# Controlled API, semantic and ingestion test evidence
+# Controlled API, semantic and ingestion test evidence
 
 Contributor: Umayrah Masood Malik
 
-> Complete this record from a real run. Replace the placeholders below. Do not mark a failed or unexecuted test as passed. These tests use controlled fixtures, not the full ASRS corpus or real FastText quality measurements.
+> These tests use controlled fixtures, not the full ASRS corpus or real FastText quality measurements.
 
 - Date/time: Sunday, December 13, 2026 10:48:48 PM
 - Tested commit: 752e1ff3266dddfd916f83317e81b28e61be0396
@@ -30,3 +30,5 @@ Contributor: Umayrah Masood Malik
 ```
 
 This is controlled correctness evidence. Full-corpus latency, actual FastText relevance, whole-system RAM, public deployment, and live indexing under 60 seconds require separate evidence.
+
+**Follow-up (14 December):** Full-corpus live ingestion and restart persistence subsequently passed in GitHub Actions run 49244165605; see FINAL_REPORT.md. The original controlled results above remain unchanged.

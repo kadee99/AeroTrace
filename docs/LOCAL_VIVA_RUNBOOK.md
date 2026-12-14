@@ -1,6 +1,6 @@
 # AeroTrace — local release and viva runbook
 
-No cloud hosting or paid service is required. The browser and API run on
+Local execution requires no cloud hosting or paid service. The separate public Azure deployment is documented in AZURE_DEPLOYMENT.md. The browser and API run on
 the same computer. Never expose the local write-enabled API to the Internet.
 
 ## First setup (Windows PowerShell)
@@ -90,4 +90,4 @@ Save copies of evidence before GitHub Actions retention expires. Run
 the complete offline demo at least once after dependencies/data are installed.
 
 Stop both servers with Ctrl+C. Clear AEROTRACE_LOCAL_WRITES in the backend
-terminal. No online deployment is assumed or claimed in this runbook.
+terminal. The separate Azure public deployment is read-only; use this loopback-only runbook for the write-enabled viva demonstration.
