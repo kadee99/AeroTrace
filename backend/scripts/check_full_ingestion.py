@@ -11,7 +11,7 @@ from threading import Event
 
 import httpx
 
-BASE = "http://127.0.0.1:8000"
+BASE = "http://127.0.0.1:8001"
 
 
 def search(client, term):
