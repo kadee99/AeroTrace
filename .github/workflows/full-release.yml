@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/full-release.yml'
+      - 'backend/scripts/check_semantic_http.py'
 permissions:
   contents: read
 jobs:
@@ -27,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install -r backend/requirements.txt -r backend/requirements-benchmark.txt
-          npm ci --prefix frontend
+          npm install --no-audit --no-fund --prefix frontend
           mkdir -p evidence data/raw data/embeddings
           git rev-parse HEAD > evidence/revision.txt
           python --version >> evidence/revision.txt
