@@ -19,6 +19,7 @@ try {
   const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror', error => errors.push(String(error)))
+  const publicReadOnly = process.env.VITE_PUBLIC_READ_ONLY === '1'
   let manualPosts=0, filePosts=0, jobChecks=0, healthChecks=0
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
@@ -41,8 +42,9 @@ try {
     else if (url.pathname === '/api/search') {
       const pageNumber = Number(url.searchParams.get('page'))
       body = {query:url.searchParams.get('q'),mode:url.searchParams.get('mode'),page:pageNumber,page_size:20,total:21,elapsed_ms:2.5,
-        results:Array.from({length:pageNumber===1?20:1},(_,i)=>({doc_id:(pageNumber-1)*20+i+1,acn:String(10001+(pageNumber-1)*20+i),title:'Runway incident '+((pageNumber-1)*20+i+1),snippet:'Browser test fixture: runway report.',date:'2020-01',category:'Runway',score:0.5,matched_terms:['runway']}))}
-    } else if (url.pathname === '/api/documents/21') body = {doc_id:21,acn:'10021',synopsis:'Runway incident 21',narrative_1:'Browser test fixture narrative. <img src=x onerror=alert(1)>',metadata:{date:'202001'}}
+        results:Array.from({length:pageNumber===1?20:1},(_,i)=>({doc_id:(pageNumber-1)*20+i+1,acn:String(10001+(pageNumber-1)*20+i),title:pageNumber===1 && i===1 ? 'Runway '+ 'LongReportTitle'.repeat(11) : 'Runway incident '+((pageNumber-1)*20+i+1),snippet:'Browser test fixture: runway report.',date:'2020-01',category:'Runway',score:0.5,matched_terms:['runway']}))}
+    } else if (url.pathname === '/api/documents/1' || url.pathname === '/api/documents/2') { const doc_id=Number(url.pathname.split('/').at(-1)); body={doc_id,acn:String(10000+doc_id),synopsis:'Fixture report',narrative_1:'Geometry fixture narrative.'} }
+    else if (url.pathname === '/api/documents/21') body = {doc_id:21,acn:'10021',synopsis:'Runway incident 21',narrative_1:'Browser test fixture narrative. <img src=x onerror=alert(1)>',metadata:{date:'202001'}}
     else {status=404;body={detail:'Not found'}}
     await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)})
   })
@@ -158,6 +160,20 @@ try {
   assert.equal(await input.inputValue(),'runway ')
   await input.press('Enter')
   await page.getByRole('heading',{name:'21 matching reports'}).waitFor()
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:900})
+    const sizes=[]
+    for (const button of [page.getByRole('button',{name:'Runway incident 1',exact:true}),page.getByRole('button',{name:/Runway LongReportTitle/})]) {
+      await button.click()
+      await page.getByText('Geometry fixture narrative.').waitFor()
+      await noOverflow('report detail '+width)
+      sizes.push(await page.locator('.report-panel').evaluate(el=>({panel:el.getBoundingClientRect().width,close:el.querySelector('.report-head button').getBoundingClientRect().width, height:el.querySelector('.report-head button').getBoundingClientRect().height})))
+      await page.getByRole('button',{name:'Close',exact:true}).click()
+    }
+    assert.deepEqual(sizes[0],sizes[1],'Report panel and Close control must not resize with title length')
+    assert.equal(sizes[0].close,96)
+  }
+  await page.setViewportSize({width:1440,height:900})
   await page.getByRole('button',{name:'Next'}).click()
   await page.getByText('Page 2 of 2').waitFor()
   await page.getByRole('button',{name:'Runway incident 21'}).click()
@@ -171,6 +187,17 @@ try {
     if (width===1440 || width===390) await capture('results-fixture-'+width)
   }
   await page.setViewportSize({width:390,height:844})
+  if (publicReadOnly) {
+    await page.getByRole('button',{name:'Read-only demo'}).click()
+    const dialog=page.getByRole('dialog',{name:'Public archive.'})
+    await dialog.waitFor()
+    await dialog.getByText('This public deployment is read-only', {exact:false}).waitFor()
+    assert.equal(await dialog.locator('form').count(),0)
+    assert.equal(manualPosts+filePosts,0)
+    await dialog.getByRole('button',{name:'Return to archive'}).click()
+    assert.deepEqual(errors,[])
+    console.log('Public deployment UI: clear read-only notice and no misleading submission form.')
+  } else {
   await page.getByRole('button',{name:'Add report'}).click()
   const modal=page.getByRole('dialog',{name:'Add a report.'})
   await modal.waitFor()
@@ -194,6 +221,7 @@ try {
   await modal.waitFor({state:'hidden'})
   assert.deepEqual(errors,[])
   console.log('Report submission: manual, multipart, retry status without repost, failed job and mobile dialog passed.')
+  }
   console.log('Browser smoke: responsive layout, keyboard autocomplete, pagination and detail passed.')
 } finally {
   await browser?.close()
