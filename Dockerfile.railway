@@ -7,6 +7,7 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app/ app/
 COPY backend/scripts/ scripts/
+RUN mkdir -p /build/data
 RUN set -eu; mkdir -p /build/data/raw /build/data/embeddings; \
     for split in train validation test; do \
       name="asrs-aviation-reports-$split.jsonl"; \
@@ -30,6 +31,9 @@ RUN npm run build
 
 FROM python:3.12-slim-bookworm
 WORKDIR /app
+LABEL org.opencontainers.image.source="https://github.com/kadee99/AeroTrace" \
+      org.opencontainers.image.description="AeroTrace read-only educational deployment" \
+      org.opencontainers.image.documentation="https://github.com/kadee99/AeroTrace/blob/main/docs/SEMANTIC_SEARCH.md"
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
     AEROTRACE_PROCESSED_DIR=/corpus/processed \
