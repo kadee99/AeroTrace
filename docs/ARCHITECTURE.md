@@ -68,7 +68,7 @@ For k sorted posting lists with shortest length s and largest length L,
 intersection is bounded by O(s k log L), excluding disk reads/decoding.
 A single list is O(s). For M candidates and heap capacity K, ranking heap
 maintenance is O(M log K) when K > 1, plus scoring and sorting the retained
-heap. Narrative reads are restricted to displayed results. Trie prefix
+heap. For the first 100 ranked rows, a 64-query per-snapshot LRU stores only IDs, scores and the full match count. Cache misses still run the complete intersection and ranking; deeper pages bypass the cache. New ingestion generations create a new engine and cache. Each displayed result is still read from disk. Report first-request and repeated-request latency separately. Trie prefix
 lookup is O(P + R) for prefix length P and bounded result count R.
 
 See [search contract](SEARCH_ENGINE_CONTRACT.md), [semantic matching](SEMANTIC_SEARCH.md),
