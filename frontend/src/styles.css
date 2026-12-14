@@ -283,3 +283,11 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 .report-head h2{overflow-wrap:anywhere;word-break:normal}
 .report-head>.secondary{width:96px;min-height:40px;box-sizing:border-box;white-space:nowrap;justify-self:end;align-self:start;flex:none}
 .report-head>.secondary svg{flex:none}
+
+/* Stable report header and panel geometry, independent of title length. */
+.report-panel{width:100%;box-sizing:border-box;min-width:0}
+.report-head>div{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.report-head .report-close{flex:0 0 auto;inline-size:96px;min-block-size:40px;white-space:nowrap;align-self:flex-start}
+.report-head .report-close svg{flex-shrink:0}
+.archive-access{font:600 11px/1.4 var(--mono);color:var(--muted);white-space:nowrap}
+@media(max-width:420px){.report-head>div{flex:auto;width:100%}.report-head .report-close{align-self:flex-end}.archive-access{font-size:9px;white-space:normal}}
