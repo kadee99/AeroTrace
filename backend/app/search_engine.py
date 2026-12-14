@@ -11,6 +11,8 @@ import re
 from bisect import bisect_left
 from operator import itemgetter
 from functools import lru_cache
+from collections import OrderedDict
+from threading import Lock
 from time import perf_counter
 from typing import Callable, Iterable, Iterator, Protocol
 
@@ -19,6 +21,8 @@ MAX_QUERY_CHARS = 512
 MAX_TERMS = 32
 MAX_PAGE_SIZE = 100
 MAX_PAGE = 10000
+RANK_CACHE_QUERIES = 64
+RANK_CACHE_ROWS = 100
 _TEXT_FIELDS = ("synopsis", "narrative_1", "callback_1", "narrative_2", "callback_2")
 
 
@@ -169,6 +173,9 @@ class SearchEngine:
         self.postings = postings
         self.documents = documents
         self.normalize_query = normalize_query
+        # Only ranked IDs/scores for this immutable generation, never report text.
+        self._rank_cache: OrderedDict[tuple[str, ...], tuple[int, tuple[tuple[float, int], ...]]] = OrderedDict()
+        self._rank_lock = Lock()
 
     def search(self, query: str, *, page: int = 1, page_size: int = 20) -> dict:
         started = perf_counter()
@@ -193,41 +200,28 @@ class SearchEngine:
                     "page_size": page_size, "elapsed_ms": (perf_counter() - started) * 1000,
                     "results": results}
 
-        # An unknown required term cannot match; never drop it or fall back to OR.
-        ids = [self.lexicon.get_id(term) for term in terms]
-        if any(term_id is None for term_id in ids):
-            return response(0, [])
-        unique_ids = list(dict.fromkeys(ids))
-        dfs = {term_id: self.postings.doc_freq(term_id) for term_id in unique_ids}
-        if any(df == 0 for df in dfs.values()):
-            return response(0, [])
-        unique_ids.sort(key=dfs.__getitem__)
-        by_term = self.postings.get_many(unique_ids)
-        if any(term_id not in by_term or len(by_term[term_id]) != dfs[term_id]
-               for term_id in unique_ids):
-            raise SearchDataError("posting count differs from snapshot metadata")
-
-        # Keep only the best offset+page_size candidates, not all result text.
+        key = tuple(sorted(terms))
         capacity = offset + page_size
-        best: list[tuple[float, int]] = []
-        total = 0
-        query_terms = set(terms)
-        for doc_id, hits in intersect_sorted([by_term[t] for t in unique_ids]):
-            metadata = self.documents.metadata(doc_id)
-            if metadata is None:
-                raise SearchDataError(f"missing metadata for document {doc_id}")
-            score = rank_score(ranking_signals(hits, metadata, query_terms))
-            if not math.isfinite(score):
-                raise SearchDataError("non-finite rank score")
-            item = (score, -doc_id)
-            total += 1
-            if len(best) < capacity:
-                heapq.heappush(best, item)
-            elif item > best[0]:
-                heapq.heapreplace(best, item)
+        cached = None
+        if capacity <= RANK_CACHE_ROWS:
+            with self._rank_lock:
+                cached = self._rank_cache.get(key)
+                if cached is not None:
+                    self._rank_cache.move_to_end(key)
+        if cached is None:
+            total, ordered = self._rank(terms, max(capacity, RANK_CACHE_ROWS)
+                                        if capacity <= RANK_CACHE_ROWS else capacity)
+            if capacity <= RANK_CACHE_ROWS:
+                with self._rank_lock:
+                    self._rank_cache[key] = (total, ordered)
+                    self._rank_cache.move_to_end(key)
+                    if len(self._rank_cache) > RANK_CACHE_QUERIES:
+                        self._rank_cache.popitem(last=False)
+        else:
+            total, ordered = cached
 
         results = []
-        for score, negative_id in sorted(best, reverse=True)[offset:offset + page_size]:
+        for score, negative_id in ordered[offset:offset + page_size]:
             doc_id = -negative_id
             doc = self.documents.get(doc_id)
             if doc is None or doc.get("doc_id") != doc_id:
@@ -248,3 +242,38 @@ class SearchEngine:
                 "matched_terms": terms.copy(),
             })
         return response(total, results)
+
+    def _rank(self, terms: list[str], capacity: int) -> tuple[int, tuple[tuple[float, int], ...]]:
+        # An unknown required term cannot match; never drop it or fall back to OR.
+        ids = [self.lexicon.get_id(term) for term in terms]
+        if any(term_id is None for term_id in ids):
+            return 0, ()
+        unique_ids = list(dict.fromkeys(ids))
+        dfs = {term_id: self.postings.doc_freq(term_id) for term_id in unique_ids}
+        if any(df == 0 for df in dfs.values()):
+            return response(0, [])
+        unique_ids.sort(key=dfs.__getitem__)
+        by_term = self.postings.get_many(unique_ids)
+        if any(term_id not in by_term or len(by_term[term_id]) != dfs[term_id]
+               for term_id in unique_ids):
+            raise SearchDataError("posting count differs from snapshot metadata")
+
+        # Keep only the best offset+page_size candidates, not all result text.
+        best: list[tuple[float, int]] = []
+        total = 0
+        query_terms = set(terms)
+        for doc_id, hits in intersect_sorted([by_term[t] for t in unique_ids]):
+            metadata = self.documents.metadata(doc_id)
+            if metadata is None:
+                raise SearchDataError(f"missing metadata for document {doc_id}")
+            score = rank_score(ranking_signals(hits, metadata, query_terms))
+            if not math.isfinite(score):
+                raise SearchDataError("non-finite rank score")
+            item = (score, -doc_id)
+            total += 1
+            if len(best) < capacity:
+                heapq.heappush(best, item)
+            elif item > best[0]:
+                heapq.heapreplace(best, item)
+
+        return total, tuple(sorted(best, reverse=True))
