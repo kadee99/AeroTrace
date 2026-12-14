@@ -7,7 +7,7 @@ type InputMode = 'manual' | 'file'
 const describe = (err: unknown) => err instanceof Error ? err.message : 'Request failed.'
 const pending = (job: Job | null) => job?.status === 'queued' || job?.status === 'running'
 
-export default function AddReport({ onSearch }: { onSearch: (query: string) => void }) {
+export default function AddReport({ onSearch, readOnly = false }: { onSearch: (query: string) => void; readOnly?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const controller = useRef<AbortController | null>(null)
@@ -70,7 +70,7 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (locked || job || controller.current) return
+    if (readOnly || locked || job || controller.current) return
     if (mode === 'manual' && (!synopsis.trim() || !narrative.trim())) {
       setError('Enter a synopsis and a meaningful narrative.'); return
     }
@@ -100,15 +100,15 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
 
   return <>
     <button ref={trigger} className="add-trigger" type="button" onClick={() => setOpen(true)}>
-      <span aria-hidden="true">+</span> Add report
+      <span aria-hidden="true">{readOnly ? "ⓘ" : "+"}</span> {readOnly ? "Read-only demo" : "Add report"}
       {pending(job) && <i className="job-indicator" aria-label="Indexing in progress"/>}
     </button>
     <dialog ref={dialog} className="add-dialog" aria-labelledby="add-title" onCancel={e => {e.preventDefault();close()}}>
       <div className="add-heading"><div><div className="section-label">ARCHIVE / CONTRIBUTION</div>
-        <h2 id="add-title">Add a report.</h2><p>Index new content in the search archive.</p></div>
+        <h2 id="add-title">{readOnly ? "Public archive." : "Add a report."}</h2><p>{readOnly ? "Explore the full search archive online." : "Index new content in the search archive."}</p></div>
         <button type="button" className="secondary" onClick={close} aria-label="Close add report"><X size={19}/></button>
       </div>
-      {!job && <>
+      {readOnly ? <><p className="add-notice">This public deployment is read-only to protect the archive. Manual entry, JSON and TXT indexing are available in the local project demonstration, including persistent additions after restart.</p><div className="add-actions"><button type="button" className="secondary" onClick={close}>Return to archive</button></div></> : !job && <>
         <div className="add-modes" role="group" aria-label="Report input format">
           <button type="button" aria-pressed={mode==='manual'} disabled={locked} onClick={() => {setMode('manual');setError('')}}><FileText size={18}/> Manual entry</button>
           <button type="button" aria-pressed={mode==='file'} disabled={locked} onClick={() => {setMode('file');setError('')}}><Upload size={18}/> JSON / TXT file</button>
@@ -130,7 +130,7 @@ export default function AddReport({ onSearch }: { onSearch: (query: string) => v
           </div>
         </form>
       </>}
-      {job && <div className="job-card" role="status">
+      {!readOnly && job && <div className="job-card" role="status">
         <div className="section-label">INDEXING JOB</div>
         <h3>{job.status==='succeeded'?<CheckCircle2 size={23}/>:job.status==='failed'?<CircleAlert size={23}/>:<span className="loader"/>}{statusLabel}</h3>
         <div className="job-steps" aria-label="Indexing stages">

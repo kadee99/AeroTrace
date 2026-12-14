@@ -1,10 +1,12 @@
 name: Azure container image
 on:
   push:
-    branches: [feat/kareem/azure-image]
+    branches: [main]
     paths:
       - '.github/workflows/azure-image.yml'
       - 'Dockerfile.railway'
+      - 'frontend/**'
+      - 'backend/app/**'
   workflow_dispatch:
 permissions:
   contents: read
