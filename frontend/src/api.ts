@@ -104,10 +104,14 @@ async function json(path: string, signal: AbortSignal, init: RequestInit = {}): 
   }
 }
 
-export async function health(signal: AbortSignal): Promise<'ready'|'not-ready'|'connected'> {
+export async function healthDetails(signal: AbortSignal): Promise<{state:'ready'|'not-ready'|'connected'; reportSubmissionEnabled:boolean}> {
   const v = await json('/api/health', signal)
   if (!object(v) || v.status !== 'ok' || (v.index_ready !== undefined && typeof v.index_ready !== 'boolean')) throw new Error('API health unavailable.')
-  return v.index_ready === true ? 'ready' : v.index_ready === false ? 'not-ready' : 'connected'
+  return {state: v.index_ready === true ? 'ready' : v.index_ready === false ? 'not-ready' : 'connected', reportSubmissionEnabled: v.report_submission_enabled === true}
+}
+
+export async function health(signal: AbortSignal): Promise<'ready'|'not-ready'|'connected'> {
+  return (await healthDetails(signal)).state
 }
 
 export async function search(query: string, mode: Mode, page: number, signal: AbortSignal): Promise<SearchResponse> {
