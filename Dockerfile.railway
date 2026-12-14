@@ -1,0 +1,54 @@
+# Build assets in a separate stage, not in the memory-limited runtime.
+FROM python:3.12-slim-bookworm AS corpus
+ENV PYTHONPATH=/build/backend OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+WORKDIR /build/backend
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/app/ app/
+COPY backend/scripts/ scripts/
+RUN set -eu; mkdir -p /build/data/raw /build/data/embeddings; \
+    for split in train validation test; do \
+      name="asrs-aviation-reports-$split.jsonl"; \
+      curl --fail --location --retry 3 --max-time 300 "https://huggingface.co/datasets/elihoole/asrs-aviation-reports/resolve/main/$name" -o "/build/data/raw/$name"; \
+    done; \
+    printf '%s\n' \
+      '848e0e9fb1a2fae1f719d374c357d3d56e191d2e35860ad77a1686441f4cb7a8  /build/data/raw/asrs-aviation-reports-train.jsonl' \
+      'f220c16205003365561d903532bc11922ef5758215d98c15e9d92233792a93b7  /build/data/raw/asrs-aviation-reports-validation.jsonl' \
+      '2d5b584651974a195eacd222a3ac6a36f5a4cab17be9e63274263e6e932615f7  /build/data/raw/asrs-aviation-reports-test.jsonl' | sha256sum -c -; \
+    python scripts/run_final_build.py --raw-dir /build/data/raw --final-dir /build/data/final
+RUN curl --fail --location --retry 3 --max-time 600 https://dl.fbaipublicfiles.com/fasttext/vectors-english/wiki-news-300d-1M.vec.zip -o /tmp/vectors.zip \
+    && unzip -q /tmp/vectors.zip -d /build/data/embeddings \
+    && python scripts/build_semantic_vectors.py --source /build/data/embeddings/wiki-news-300d-1M.vec --lexicon /build/data/final/indexes/lexicon.json --output /build/data/embeddings/fasttext-aerotrace.npz
+
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /build
+COPY frontend/package.json ./
+RUN npm install --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim-bookworm
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+    AEROTRACE_PROCESSED_DIR=/corpus/processed \
+    AEROTRACE_INDEX_DIR=/corpus/indexes \
+    AEROTRACE_VECTOR_PATH=/vectors/fasttext-aerotrace.npz \
+    AEROTRACE_DELTA_DIR=/state/delta
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt \
+    && useradd --create-home --uid 10001 appuser \
+    && mkdir -p /state/delta /corpus/indexes /vectors \
+    && chown -R appuser:appuser /state /corpus
+COPY backend/app/ /app/backend/app/
+COPY --from=frontend /build/dist/ /app/frontend/dist/
+COPY --from=corpus /build/data/final/processed/ /corpus/processed/
+COPY --from=corpus /build/data/final/indexes/barrels/ /corpus/indexes/barrels/
+COPY --from=corpus /build/data/final/indexes/lexicon.json /corpus/indexes/lexicon.json
+COPY --from=corpus --chown=10001:10001 /build/data/final/indexes/document_catalog.json /corpus/indexes/document_catalog.json
+COPY --from=corpus /build/data/embeddings/fasttext-aerotrace.npz /vectors/fasttext-aerotrace.npz
+WORKDIR /app/backend
+USER 10001
+EXPOSE 8000
+CMD ["sh", "-c", "exec python -m uvicorn app.public_web:app --host 0.0.0.0 --port ${PORT:-8000}"]
