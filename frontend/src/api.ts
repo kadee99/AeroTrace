@@ -143,6 +143,19 @@ export async function detail(id: number, signal: AbortSignal): Promise<Detail> {
 export type ManualReport = { synopsis: string; narrative: string; date: string | null; category: string | null }
 export type Job = { job_id: string; status: 'queued' | 'running' | 'succeeded' | 'failed'; doc_id?: number; error?: string }
 export const MAX_UPLOAD_BYTES = 1024 * 1024
+export type SubmissionMode = 'local' | 'read-only' | 'code'
+export async function submissionMode(signal: AbortSignal): Promise<SubmissionMode> {
+  const value = await json('/api/submission/access', signal)
+  if (!object(value) || (value.mode !== 'local' && value.mode !== 'read-only' && value.mode !== 'code')) throw new Error('Submission access unavailable.')
+  return value.mode
+}
+export async function unlockSubmission(code: string, signal: AbortSignal): Promise<{token:string; expires_in:number}> {
+  const value = await json('/api/submission/unlock',signal,{method:'POST',headers:{'X-Submission-Code':code}})
+  if (!object(value) || !text(value.token) || !/^[A-Za-z0-9_.-]{1,256}$/.test(value.token) ||
+      !integer(value.expires_in) || value.expires_in < 1 || value.expires_in > 1800) throw new Error('Invalid access response.')
+  return {token:value.token, expires_in:value.expires_in}
+}
+const auth = (token?:string): Record<string,string> => token ? {Authorization:'Bearer '+token} : {}
 
 function decodeJob(v: unknown, expectedId?: string): Job {
   if (!object(v) || !text(v.job_id) || !/^[a-zA-Z0-9_-]{1,128}$/.test(v.job_id) ||
@@ -156,22 +169,22 @@ function decodeJob(v: unknown, expectedId?: string): Job {
     ...(text(v.error) ? {error: v.error.slice(0,500)} : {}) }
 }
 
-export async function submitManual(report: ManualReport, signal: AbortSignal): Promise<Job> {
+export async function submitManual(report: ManualReport, signal: AbortSignal, token?: string): Promise<Job> {
   return decodeJob(await json('/api/documents', signal, {
-    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(report)
+    method: 'POST', headers: {'Content-Type':'application/json',...auth(token)}, body: JSON.stringify(report)
   }))
 }
 
-export async function uploadReport(file: File, signal: AbortSignal): Promise<Job> {
+export async function uploadReport(file: File, signal: AbortSignal, token?: string): Promise<Job> {
   if (!/\.(json|txt)$/i.test(file.name) || !file.size || file.size > MAX_UPLOAD_BYTES) {
     throw new Error('Choose a nonempty JSON or TXT file no larger than 1 MiB.')
   }
   const form = new FormData()
   form.append('file', file)
-  return decodeJob(await json('/api/documents/upload', signal, {method:'POST',body:form}))
+  return decodeJob(await json('/api/documents/upload', signal, {method:'POST',body:form,headers:auth(token)}))
 }
 
-export async function getJob(id: string, signal: AbortSignal): Promise<Job> {
+export async function getJob(id: string, signal: AbortSignal, token?: string): Promise<Job> {
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error('Invalid job identifier.')
-  return decodeJob(await json('/api/jobs/' + encodeURIComponent(id),signal),id)
+  return decodeJob(await json('/api/jobs/' + encodeURIComponent(id),signal,{headers:auth(token)}),id)
 }
