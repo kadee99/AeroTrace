@@ -2,7 +2,7 @@
 
 A CS-250 Data Structures & Algorithms semester project at NUST SEECS. AeroTrace is designed to explore NASA Aviation Safety Reporting System incident narratives through custom, file-based search indexes and a premium aviation-inspired interface.
 
-**Final release (14 December 2026):** Full 47,723-report corpus rebuilt and independently audited; exact and semantic retrieval, ranking, Trie autocomplete, local dynamic ingestion and restart persistence passed full-corpus CI. The read-only cloud deployment is live on Azure Container Apps: [Open AeroTrace](https://aerotrace.jollygrass-3285578d.uaenorth.azurecontainerapps.io/). Local full-scale performance rehearsal remains before the viva. See [final technical report](docs/FINAL_REPORT.md) and [local setup](docs/LOCAL_VIVA_RUNBOOK.md).
+**Final release (14 December 2026):** Full 47,723-report corpus rebuilt and independently audited; exact and semantic retrieval, ranking, Trie autocomplete, local dynamic ingestion and restart persistence passed full-corpus CI. The cloud deployment is live on Azure Container Apps: [Open AeroTrace](https://aerotrace-live.kindsky-0438bfe4.uaenorth.azurecontainerapps.io/). Search is public; submissions require a private contributor code and use a mounted Azure Files share. The laptop rehearsal is complete (see [measured results](docs/LAPTOP_ACCEPTANCE.md)); live Azure restart persistence remains to be independently verified. See [final technical report](docs/FINAL_REPORT.md) and [local setup](docs/LOCAL_VIVA_RUNBOOK.md).
 
 ## Group members and agreed primary ownership
 
