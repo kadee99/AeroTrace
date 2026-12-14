@@ -200,7 +200,7 @@ class SearchEngine:
                     "page_size": page_size, "elapsed_ms": (perf_counter() - started) * 1000,
                     "results": results}
 
-        key = tuple(sorted(terms))
+        key = tuple(terms)
         capacity = offset + page_size
         cached = None
         if capacity <= RANK_CACHE_ROWS:
@@ -251,7 +251,7 @@ class SearchEngine:
         unique_ids = list(dict.fromkeys(ids))
         dfs = {term_id: self.postings.doc_freq(term_id) for term_id in unique_ids}
         if any(df == 0 for df in dfs.values()):
-            return response(0, [])
+            return 0, ()
         unique_ids.sort(key=dfs.__getitem__)
         by_term = self.postings.get_many(unique_ids)
         if any(term_id not in by_term or len(by_term[term_id]) != dfs[term_id]
