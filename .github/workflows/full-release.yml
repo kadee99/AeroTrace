@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/full-release.yml'
       - 'backend/scripts/check_semantic_http.py'
+      - 'backend/app/search_engine.py'
 permissions:
   contents: read
 jobs:
@@ -76,6 +77,9 @@ jobs:
           python backend/scripts/measure_suggest_http.py --index-dir data/final/indexes --samples 300 > evidence/http-suggest.txt || status=1
           python backend/scripts/check_semantic_http.py --output evidence/semantic-http.json || status=1
           wait "$memory_pid" || status=1
+          python -c 'import json; s=json.load(open("evidence/server-memory.json")); print(json.dumps(s.get("summary",{})))'
+          cat evidence/semantic-http.json
+          cat evidence/http-suggest.txt
           npm run build --prefix frontend || exit 1
           (cd frontend && exec npm run preview -- --host 127.0.0.1 --port 4173 --strictPort) > /tmp/aerotrace-preview.log 2>&1 &
           preview_pid=$!
