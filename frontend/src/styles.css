@@ -275,3 +275,11 @@ mark{color:var(--accent);background:#a83b240c;font-weight:700}
 @media(max-width:640px){.brand{gap:5px}.brand-glyph{width:54px;height:41px}.brand-wordmark{width:150px}.brand-name small{font-size:7px;letter-spacing:.09em}}
 
 .matched .related-term{border:1px solid #a83b24;color:#a83b24;background:transparent}
+
+/* Stable report geometry independent of title length, including narrow screens. */
+.report-panel{width:100%;min-width:0;box-sizing:border-box}
+.report-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.report-head>div{min-width:0}
+.report-head h2{overflow-wrap:anywhere;word-break:normal}
+.report-head>.secondary{width:96px;min-height:40px;box-sizing:border-box;white-space:nowrap;justify-self:end;align-self:start;flex:none}
+.report-head>.secondary svg{flex:none}
