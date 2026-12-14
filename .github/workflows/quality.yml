@@ -43,6 +43,10 @@ jobs:
       - run: npm run test:browser
         env:
           VITE_PUBLIC_READ_ONLY: '1'
+      - run: npm run test:browser
+        env:
+          VITE_PUBLIC_READ_ONLY: '1'
+          TEST_CONTRIBUTOR_ACCESS: '1'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

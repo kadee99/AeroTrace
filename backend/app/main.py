@@ -23,6 +23,7 @@ from app.runtime import (
     ServiceProvider,
 )
 from app.search_engine import QueryError, SearchDataError
+from app.submission_access import SubmissionAccess
 from app.document_ingestion import DuplicateDocumentError, IngestionError
 
 logger = logging.getLogger(__name__)
@@ -48,9 +49,10 @@ _LOCAL_WRITE_ORIGINS = frozenset({
 class LocalWriteGuard:
     """Reject public submissions before parsing or buffering request bodies."""
 
-    def __init__(self, app: ASGIApp, *, enabled: bool):
+    def __init__(self, app: ASGIApp, *, enabled: bool, access: SubmissionAccess | None = None):
         self.app = app
         self.enabled = enabled
+        self.access = access
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
@@ -62,16 +64,19 @@ class LocalWriteGuard:
             if protected:
                 origins = [value for name, value in scope.get("headers", [])
                            if name.lower() == b"origin"]
-                if not self.enabled or (
-                    origins and (len(origins) != 1 or
-                                 origins[0].decode("latin-1") not in _LOCAL_WRITE_ORIGINS)
-                ):
-                    response = JSONResponse(status_code=403, content={
-                        "error": {"code": "write_access_denied",
-                                  "message": "Report submission is restricted to the local demo."}
-                    })
+                if self.access is not None:
+                    allowed = self.access.authorized(scope)
+                    if allowed and scope["method"] == "POST" and not self.access.allow_write():
+                        response = JSONResponse(status_code=429, content={"error": {"code": "rate_limited", "message": "Submission rate limit reached."}})
+                        await response(scope, receive, send)
+                        return
+                else:
+                    allowed = self.enabled and (not origins or (len(origins) == 1 and origins[0].decode("latin-1") in _LOCAL_WRITE_ORIGINS))
+                if not allowed:
+                    response = JSONResponse(status_code=403, content={"error": {"code": "write_access_denied", "message": "Report submission requires contributor access."}})
                     await response(scope, receive, send)
                     return
+                scope.setdefault("state", {})["submission_authorized"] = True
         await self.app(scope, receive, send)
 
 
@@ -151,7 +156,8 @@ class ManualDocument(BaseModel):
     category: str | None = Field(default=None, max_length=200)
 
 def create_app(
-    provider: ServiceProvider | None = None, *, local_writes: bool | None = None
+    provider: ServiceProvider | None = None, *, local_writes: bool | None = None,
+    submission_access: SubmissionAccess | None = None
 ) -> FastAPI:
     runtime = provider or RuntimeProvider()
     writes_enabled = (
@@ -159,10 +165,10 @@ def create_app(
         if local_writes is None else local_writes
     )
 
-    def require_local_writes() -> None:
+    def require_local_writes(request: Request) -> None:
         # Route-level backstop even if the application is mounted under a prefix.
-        if not writes_enabled:
-            raise HTTPException(status_code=403, detail="Report submission is restricted to the local demo.")
+        if not getattr(request.state, "submission_authorized", False):
+            raise HTTPException(status_code=403, detail="Report submission requires contributor access.")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -179,7 +185,7 @@ def create_app(
     )
     application.state.runtime = runtime
     application.add_middleware(UploadBodyLimitMiddleware)
-    application.add_middleware(LocalWriteGuard, enabled=writes_enabled)
+    application.add_middleware(LocalWriteGuard, enabled=writes_enabled, access=submission_access)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -261,6 +267,17 @@ def create_app(
             "index_ready": ready,
             "index_status": "ready" if ready else "not_ready",
         }
+
+    @application.get("/api/submission/access")
+    def submission_status() -> dict:
+        return {"mode": "code" if submission_access is not None else "local" if writes_enabled else "read-only"}
+
+    @application.post("/api/submission/unlock")
+    def unlock_submission(request: Request) -> JSONResponse:
+        if submission_access is None:
+            return JSONResponse(status_code=403, content={"error": {"code": "disabled", "message": "Online submissions are disabled."}})
+        status, payload = submission_access.unlock(request.scope)
+        return JSONResponse(status_code=status, content=payload or {"error": {"code": "access_denied", "message": "Contributor access denied."}}, headers={"Cache-Control": "no-store"})
 
     @application.get("/api/search")
     def search(

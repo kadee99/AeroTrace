@@ -20,20 +20,29 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(String(error)))
   const publicReadOnly = process.env.VITE_PUBLIC_READ_ONLY === '1'
+  const publicCode = publicReadOnly && process.env.TEST_CONTRIBUTOR_ACCESS === '1'
   let manualPosts=0, filePosts=0, jobChecks=0, healthChecks=0
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
     let body, status = 200
     if (url.pathname === '/api/health') { healthChecks++; if(healthChecks===1) {status=503;body={detail:'Unavailable'}} else body={status:'ok'} }
+    else if (url.pathname === '/api/submission/access') body={mode:publicCode?'code':publicReadOnly?'read-only':'local'}
+    else if (url.pathname === '/api/submission/unlock') {
+      if (route.request().headers()['x-submission-code']==='fixture-code') body={token:'fixture.token',expires_in:1800}
+      else {status=403;body={error:'Denied'}}
+    }
     else if (url.pathname === '/api/documents' && route.request().method()==='POST') {
+      if(publicCode) assert.equal(route.request().headers().authorization,'Bearer fixture.token')
       manualPosts++; assert.equal(route.request().postDataJSON().synopsis,'Test incident')
       status=202;body={job_id:'manual-1',status:'queued'}
     }
     else if (url.pathname === '/api/documents/upload' && route.request().method()==='POST') {
+      if(publicCode) assert.equal(route.request().headers().authorization,'Bearer fixture.token')
       filePosts++; assert.match(route.request().headers()['content-type'],/multipart\/form-data/)
       status=202;body={job_id:'file-1',status:'queued'}
     }
     else if (url.pathname === '/api/jobs/manual-1') {
+      if(publicCode) assert.equal(route.request().headers().authorization,'Bearer fixture.token')
       jobChecks++; if(jobChecks===1) {status=503;body={detail:'Temporary outage'}}
       else body={job_id:'manual-1',status:'succeeded',doc_id:42}
     }
@@ -187,7 +196,7 @@ try {
     if (width===1440 || width===390) await capture('results-fixture-'+width)
   }
   await page.setViewportSize({width:390,height:844})
-  if (publicReadOnly) {
+  if (publicReadOnly && !publicCode) {
     await page.getByRole('button',{name:'Read-only demo'}).click()
     const dialog=page.getByRole('dialog',{name:'Public archive.'})
     await dialog.waitFor()
@@ -201,6 +210,14 @@ try {
   await page.getByRole('button',{name:'Add report'}).click()
   const modal=page.getByRole('dialog',{name:'Add a report.'})
   await modal.waitFor()
+  if(publicCode){
+    await modal.getByLabel('Contributor access code').fill('wrong')
+    await modal.getByRole('button',{name:'Unlock report submission'}).click()
+    await modal.getByRole('alert').waitFor()
+    assert.equal(await modal.getByLabel('Synopsis').count(),0)
+    await modal.getByLabel('Contributor access code').fill('fixture-code')
+    await modal.getByRole('button',{name:'Unlock report submission'}).click()
+  }
   await modal.getByLabel('Synopsis').fill('Test incident')
   await modal.getByLabel('Narrative').fill('A fixture narrative for browser testing.')
   await noOverflow('add report mobile')
