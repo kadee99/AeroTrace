@@ -260,6 +260,7 @@ def create_app(
             "service": "aerotrace-api",
             "index_ready": ready,
             "index_status": "ready" if ready else "not_ready",
+            "report_submission_enabled": writes_enabled,
         }
 
     @application.get("/api/search")
