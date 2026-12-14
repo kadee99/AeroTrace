@@ -7,6 +7,7 @@ on:
       - '.github/workflows/full-release.yml'
       - 'backend/scripts/check_semantic_http.py'
       - 'backend/app/search_engine.py'
+      - 'backend/scripts/check_full_ingestion.py'
 permissions:
   contents: read
 jobs:
@@ -44,11 +45,13 @@ jobs:
           done
           sha256sum data/raw/*.jsonl > evidence/corpus-sha256.txt
       - name: Build and independently audit corpus
+        id: build_corpus
         working-directory: backend
         run: |
           python scripts/run_final_build.py --raw-dir ../data/raw --final-dir ../data/final > /tmp/aerotrace-build.log 2>&1
           cp ../data/final/evidence/summary.json ../evidence/corpus-summary.json
       - name: Prepare permitted semantic vectors
+        id: vectors
         run: |
           curl --fail --location --retry 3 --max-time 600 https://dl.fbaipublicfiles.com/fasttext/vectors-english/wiki-news-300d-1M.vec.zip -o /tmp/aerotrace-vectors.zip
           unzip -q /tmp/aerotrace-vectors.zip -d data/embeddings
@@ -86,6 +89,30 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           (cd frontend && npm run benchmark:autocomplete -- --passes 10 --commit "$(git rev-parse HEAD)" --output ../evidence/autocomplete-browser.json) || status=1
           exit "$status"
+      - name: Full-corpus local ingestion and restart
+        if: ${{ !cancelled() && steps.build_corpus.outcome == 'success' && steps.vectors.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          export AEROTRACE_LOCAL_WRITES=1
+          export AEROTRACE_DELTA_DIR="$(mktemp -d)"
+          api_pid=""
+          cleanup() { if [ -n "$api_pid" ]; then kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true; fi; }
+          trap cleanup EXIT
+          start() {
+            (cd backend && exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8000) > /tmp/aerotrace-ingest.log 2>&1 &
+            api_pid=$!
+            for i in $(seq 1 120); do
+              if curl -fsS http://127.0.0.1:8000/api/health | python -c 'import json,sys; assert json.load(sys.stdin)["index_ready"] is True' 2>/dev/null; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          start
+          python backend/scripts/check_full_ingestion.py --output evidence/full-ingestion.json
+          cleanup
+          api_pid=""
+          start
+          python backend/scripts/check_full_ingestion.py --output evidence/full-ingestion.json --verify-restart
       - uses: actions/upload-artifact@v4
         if: always()
         with:
