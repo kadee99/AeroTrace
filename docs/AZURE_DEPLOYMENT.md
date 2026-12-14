@@ -1,13 +1,12 @@
 # Azure deployment — final release
 
-Public HTTPS URL: https://aerotrace.jollygrass-3285578d.uaenorth.azurecontainerapps.io/
+Public HTTPS URL: https://aerotrace-live.kindsky-0438bfe4.uaenorth.azurecontainerapps.io/
 
-- Azure for Students; resource group aerotrace-rg; app aerotrace; environment aerotrace-env; region UAE North.
-- Consumption profile, public HTTP ingress port 8000, insecure connections disabled, no dedicated profile or private network.
-- Tested Docker image: ghcr.io/kadee99/aerotrace:azure-5f2bd9ec130c7d3fb4d8cc721d04e2ac3e7ed3bf (public package, immutable commit tag). Build/test under 1 CPU and 2 GiB: https://github.com/kadee99/AeroTrace/actions/runs/49271592873.
-- Scale screenshot confirmed 0–1 replicas, cooldown 300 seconds, polling 30 seconds, HTTP scaler. Idle startup delay possible. Verify active revision resource allocation in portal; intended 1 CPU / 2 GiB.
-- Public runtime uses app.public_web:app, non-root, serves built UI and FastAPI on one origin. Public POST and jobs denied, even if local write env is set. Real baseline files and filtered vectors built into image. No public persistent writes, secrets or Azure Registry needed.
-- Live test https://github.com/kadee99/AeroTrace/actions/runs/49278461481: corpus 47,723, terms 64,136, exact runway 19,715, semantic engine 9,107, five suggestions, detail identity, write denial.
-- Check /api/health and /api/stats; verify readiness before evaluating results. Local writable variant via LOCAL_VIVA_RUNBOOK.md.
-- Azure Consumption free allowances and student credits are not unlimited. Keep spending limit enabled; monitor Education overview and Cost Management. Do not upgrade to Pay-As-You-Go. Keep app available for grading; no resources should be deleted until the team confirms evaluation is complete.
-- Rebuild workflow azure-image.yml on feat/kareem/azure-image; use a newly tested immutable tag, not an unverified latest tag, to create a new revision. Public smoke workflow checks the deployed URL. Regional student restrictions were resolved by choosing UAE North, an authorized region.
+- Azure for Students; resource group aerotrace-rg; app aerotrace-live; environment aerotrace-durable (WorkloadProfiles); region UAE North.
+- Consumption profile, external HTTPS ingress to port 8000, insecure connections disabled. Configured 1 CPU / 2 GiB, 0–1 replicas; idle cold starts possible.
+- Image: ghcr.io/kadee99/aerotrace:azure-ed0f42f4aca9057c92fb405c03830a728270c392. Build, runtime and authorized ingestion/restart tests passed in https://github.com/kadee99/AeroTrace/actions/runs/49325197880.
+- Non-root same-origin frontend/API; public read access; contributor code stored as Azure secret, short-lived signed session, authorization before parsing and rate-limited writes. Persistent Azure Files SMB share mounted at /state/delta. See AUTHORIZED_CLOUD_SUBMISSIONS.md. The project lead retains the key privately.
+- Owner's live endpoint checks on 14 December: index ready, 47,723 reports, 64,136 terms, semantic/autocomplete ready, delta generation 0, contribution mode code. Friend reported successful UI checks; exact live submission and Azure Files restart evidence has not been supplied. Docker bind-volume and local persistence tests are separate evidence.
+- Previous read-only deployment and its smoke run 49278461481 are historical evidence, not current URL verification. The obsolete apps/environments are slated for cleanup; retain the durable environment and storage share.
+- Azure Consumption and Azure Files may consume student credits. Retain spending limit, monitor costs, no Pay-As-You-Go upgrade. Keep the new app available through evaluation.
+- Build using the Azure container image workflow on main; deploy a tested immutable tag and verify baseline compatibility with the existing delta before replacing the active writer.
