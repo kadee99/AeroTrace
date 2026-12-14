@@ -68,7 +68,7 @@ def main():
                 try:
                     assert started_read.wait(20)
                     for kind in ("manual", "txt", "json"):
-                        term = "aerotrace" + uuid.uuid4().hex
+                        term = "aerotrace" + uuid.uuid4().hex[:20]
                         assert search(client, term)["total"] == 0
                         text = f"Controlled local test {term}. This is synthetic acceptance data."
                         began = time.monotonic()
