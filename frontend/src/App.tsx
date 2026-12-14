@@ -85,6 +85,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>('exact')
   const [health, setHealth] = useState<'checking'|'online'|'offline'|'ready'|'not-ready'>('checking')
   const [healthCheck, setHealthCheck] = useState(0)
+  const [submissionEnabled, setSubmissionEnabled] = useState(false)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [active, setActive] = useState(-1)
   const [focused, setFocused] = useState(false)
@@ -110,8 +111,8 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
     setHealth('checking')
-    api.health(controller.signal).then(state => { if (!controller.signal.aborted) setHealth(state === 'connected' ? 'online' : state) }).catch(() => {
-      if (!controller.signal.aborted) setHealth('offline')
+    api.healthDetails(controller.signal).then(({state, reportSubmissionEnabled}) => { if (!controller.signal.aborted) { setHealth(state === 'connected' ? 'online' : state); setSubmissionEnabled(reportSubmissionEnabled && state === 'ready') } }).catch(() => {
+      if (!controller.signal.aborted) { setHealth('offline'); setSubmissionEnabled(false) }
     })
     return () => controller.abort()
   }, [healthCheck])
@@ -222,7 +223,7 @@ export default function App() {
         {result && result.results.map((hit, i) => <article className="hit" key={hit.doc_id}><div className="hit-index">{String((result.page-1)*result.page_size+i+1).padStart(2,'0')}</div><div className="hit-content"><div className="hit-meta">ACN {hit.acn || '—'} <span>/</span> {hit.date || 'Undated'} {hit.category && <><span>/</span> {hit.category}</>}</div><h3><button onClick={e => void showReport(hit,e.currentTarget)}><Mark text={hit.title} terms={[...new Set([...hit.matched_terms, ...(hit.expanded_terms ?? [])])]}/><ArrowUpRight size={17}/></button></h3><p><Mark text={hit.snippet} terms={[...new Set([...hit.matched_terms, ...(hit.expanded_terms ?? [])])]}/></p><div className="matched">{hit.matched_terms.map(term => <span key={term}>{result.mode === 'semantic' ? 'Concept: ' : ''}{term}</span>)}{(hit.expanded_terms ?? []).map(term => <span key={'related-' + term} className="related-term">Related: {term}</span>)}</div></div><div className="score" title="Internal ranking score, not a probability">{hit.score.toFixed(3)}<small>RANK SCORE</small></div></article>)}
         {result && pages > 1 && <nav className="pagination" aria-label="Result pages"><button className="secondary" disabled={result.page<=1} onClick={() => void runSearch(result.query,result.mode,result.page-1)}><ArrowLeft size={16}/> Previous</button><span>Page {result.page} of {number.format(pages)}</span><button className="secondary" disabled={result.page>=pages || result.page>=10000} onClick={() => void runSearch(result.query,result.mode,result.page+1)}>Next <ArrowRight size={16}/></button></nav>}
       </section>}
-      {selected && <section className="report-panel" aria-label="Incident report"><div className="report-head"><div><div className="section-label"><FileText size={14}/> REPORT / {selected.acn}</div><h2 tabIndex={-1} ref={detailHeading}>{selected.title}</h2></div><button className="secondary" onClick={closeReport}><X size={18}/> Close</button></div>
+      {selected && <section className="report-panel" aria-label="Incident report"><div className="report-head"><div><div className="section-label"><FileText size={14}/> REPORT / {selected.acn}</div><h2 tabIndex={-1} ref={detailHeading}>{selected.title}</h2></div><button className="secondary report-close" onClick={closeReport}><X size={18}/> Close</button></div>
         {detailLoading && <p role="status">Loading original report…</p>}{detailError && <p role="alert">{detailError}</p>}
         {report && <>{([['synopsis','Synopsis'],['narrative_1','Narrative'],['callback_1','Callback'],['narrative_2','Additional narrative'],['callback_2','Additional callback']] as const).map(([key,label]) => report[key] && <div className="report-text" key={key}><h3>{label}</h3><p>{report[key]}</p></div>)}{report.metadata && <details><summary>Source metadata</summary><pre>{JSON.stringify(report.metadata,null,2)}</pre></details>}</>}
       </section>}
