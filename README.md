@@ -16,7 +16,7 @@ The final milestone responsibilities and deadlines are tracked in [issue #11](ht
 
 ## Dataset
 
-NASA ASRS collection distributed on [Hugging Face](https://huggingface.co/datasets/elihoole/asrs-aviation-reports) by elihoole. Our pre-processing audit: **47,723 unique report IDs** across train (38,655), validation (4,295), and test (4,773); median **225 words**; no missing narratives or duplicate ACNs. After preprocessing we must still retain **more than 45,000 unique records**, using all three splits, as the TA confirmed. Ranking will incorporate incident date and incident category.
+NASA ASRS collection distributed on [Hugging Face](https://huggingface.co/datasets/elihoole/asrs-aviation-reports) by elihoole. Our pre-processing audit: **47,723 unique report IDs** across train (38,655), validation (4,295), and test (4,773); median **225 words**; no missing narratives or duplicate ACNs. After preprocessing we must still retain **more than 45,000 unique records**, using all three splits, as the TA confirmed. Ranking incorporates incident date and incident category alongside indexed frequency and position signals.
 
 The uploader declares Apache-2.0; attribute NASA ASRS and the uploader and respect any applicable upstream conditions. **Do not publish raw reports in this repository.**
 
@@ -31,8 +31,10 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+By default report submission and job polling are disabled. For a local-only viva demonstration, set `$env:AEROTRACE_LOCAL_WRITES = "1"` before launching Uvicorn bound to `127.0.0.1`; never enable this on a public host or tunnel. See the release acceptance guide for rebuilding the final data and preparing vectors before startup.
 
 Check http://127.0.0.1:8000/api/health . `status` reports API process health; `index_ready` separately reports whether a real searchable snapshot loaded. Search routes return a controlled not-ready error until their required corpus and readers are installed.
 
@@ -61,11 +63,13 @@ npm run build
 npm run test:browser
 ```
 
-The browser suite requires installed Google Chrome and mocks API responses. For actual API validation, follow the [release acceptance guide](docs/RELEASE_ACCEPTANCE.md).
+The browser smoke suite requires installed Google Chrome and mocks API responses. `node tests/browser-live.mjs` exercises the actual HTTP backend with a temporary synthetic fixture; stop existing servers on ports 8000 and 4179 before running it. Neither test establishes full-corpus performance. For actual API validation, follow the [release acceptance guide](docs/RELEASE_ACCEPTANCE.md).
 
 ## Documentation
 
 - [Final release acceptance guide](docs/RELEASE_ACCEPTANCE.md)
+- [Full-scale latency and memory evidence protocol](docs/FULL_SCALE_EVIDENCE.md)
+- [Live browser autocomplete benchmark](docs/LIVE_AUTOCOMPLETE_TIMING.md)
 - [Search engine contract and scaling](docs/SEARCH_ENGINE_CONTRACT.md)
 - [Semantic vector source and preparation](docs/SEMANTIC_SEARCH.md)
 - [Frontend API handoff](docs/SEARCH_UI_HANDOFF.md)

@@ -1,42 +1,78 @@
-# Architecture and Proposed Interfaces
+# Integrated architecture — AeroTrace
 
 ```text
-ASRS train + validation + test (47,723 unique original ACNs)
-  └─> parser + audit + tokenizer
-        ├─> lexicon [word -> term ID]
-        ├─> forward index [document ID -> term IDs + positions]
-        └─> inverted index [term ID -> document IDs + frequency + positions]
-              └─> disk barrels [term ranges -> selective posting reads]
-                        └─> Python query engine + ranking + semantic expansion
-                              └─> FastAPI REST API <-> React/TypeScript interface
+ASRS train + validation + test
+  -> final normalization and corpus audit
+  -> processed JSONL + byte-offset document catalog
+  -> lexicon + positional forward/inverted indexes
+  -> disk barrels and selective posting reader
+  -> immutable runtime snapshot
+       |-- exact AND retrieval and ranking
+       |-- bounded cosine expansion (when vectors are available)
+       |-- Trie autocomplete
+       |-- document detail by ID
+  -> FastAPI REST API <-> React/TypeScript frontend
+
+Local document submissions -> validation -> background indexing
+  -> persistent delta generation -> updated runtime snapshot
 ```
 
-**File-based indexing only.** Keep source data and generated search indexes local, not in Git. Preserve source report ACNs and original narratives for result snippets.
+## Implemented contracts
 
-## Proposed contracts (agree as a team before implementation)
+- Lexicon maps normalized terms to stable IDs. Forward index maps document
+  IDs to indexed terms and positions. Inverted index maps term IDs to
+  ascending document IDs, frequencies and positions.
+- Final normalization retains ordinary stopwords and one-letter words;
+  initial indexing, queries and local additions use the shared policy.
+- The document catalog provides lightweight ranking metadata and lazy
+  access to source records. Barrels support selective posting reads.
+- Exact search intersects required terms, drives intersection with the
+  shortest posting list and binary-searches other sorted lists. Unknown
+  required terms return no matches. It does not implement quoted phrase
+  matching or arbitrary Boolean expressions.
+- Ranking combines length-adjusted frequency (70%), position/proximity
+  (15%), category overlap (10%) and date prior (5%). First-occurrence
+  proximity is an approximation, not a minimum-window phrase algorithm.
+  A bounded top-results heap and document ID tie-break support pagination.
+- Semantic mode is separate from exact mode. With the permitted filtered
+  FastText model, cosine expansion keeps originals and adds at most two
+  alternatives per concept above the configured threshold (default 0.55).
+  OR within a concept, AND across concepts; missing vectors return a
+  readiness error rather than fabricated semantic results.
+- Trie nodes cache ranked completions. Lookup traverses prefix characters
+  and returns bounded suggestions; actual UI latency is a separate gate.
+- Local ingestion supports JSON, TXT and manual entries and exposes queued
+  job state. It is designed to publish consistent updated generations while
+  existing queries use their captured snapshot. Full-scale concurrency,
+  persistence and performance need acceptance evidence.
+- Public runtime denies submissions and job polling by default. Explicit
+  loopback-only local opt-in permits the viva demo; it is not public
+  authentication. Public deployment needs separate hosting/security review.
 
-- Index entry: `term_id`, `doc_id`, `frequency`, `positions`.
-- Document metadata: `doc_id`, `incident_date`, `incident_category`, `aircraft_model`, and optional fields.
-- Multiword retrieval: AND intersection, so every normalized query term is present.
-- Ranking: term frequency, position plus at least incident date and category. Explain the weights and test their effects.
-- On-disk barrels: partition postings and maintain a small term→barrel lookup; load only needed portions for queries.
-- Semantic: limited expansion through allowed pretrained word vectors with explicitly coded similarity logic.
-- Trie: 3–5 suggestions from lexicon, responding within 100ms.
-- Document addition: parse/validate JSON, TXT and manual form, assign non-colliding IDs and update indexes with searches still available.
-
-## Planned routes (only health endpoint exists today)
+## Implemented REST routes
 
 ```text
 GET  /api/health
-GET  /api/search?q=runway+incursion&page=1
+GET  /api/search?q=runway+incursion&mode=exact&page=1
 GET  /api/suggest?prefix=run
+GET  /api/documents/{doc_id}
+GET  /api/stats
 POST /api/documents
 POST /api/documents/upload
-GET  /api/stats
+GET  /api/jobs/{job_id}
 ```
 
-A response contract and realistic fixture-based examples must be jointly agreed before building the search UI.
+## Complexity and evidence
 
-## Testing strategy
+For k sorted posting lists with shortest length s and largest length L,
+intersection is bounded by O(s k log L), excluding disk reads/decoding.
+A single list is O(s). For M candidates and heap capacity K, ranking heap
+maintenance is O(M log K) when K > 1, plus scoring and sorting the retained
+heap. Narrative reads are restricted to displayed results. Trie prefix
+lookup is O(P + R) for prefix length P and bounded result count R.
 
-Unit tests for tokenization, IDs, lexicon, positional postings, AND query, barrel save/load, metadata ranking, semantic expansion, Trie prefixes, and ingestion. Run full-corpus benchmarks locally and log real latencies and memory. Never invent results.
+See [search contract](SEARCH_ENGINE_CONTRACT.md), [semantic matching](SEMANTIC_SEARCH.md),
+[autocomplete](AUTOCOMPLETE.md) and [release acceptance](RELEASE_ACCEPTANCE.md).
+The full-data benchmark protocol and browser timing protocol describe remaining
+measurements; synthetic correctness tests are not production latency/RAM proof.
+Keep generated data, raw reports and vectors out of Git.
