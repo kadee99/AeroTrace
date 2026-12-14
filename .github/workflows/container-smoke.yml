@@ -1,0 +1,34 @@
+name: Public container smoke
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - backend/app/public_web.py
+      - .github/workflows/container-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t aerotrace:smoke .
+      - name: Confirm same-origin UI, honest readiness and write denial
+        run: |
+          docker run -d --name aerotrace-smoke -p 127.0.0.1:8000:8000 -e AEROTRACE_LOCAL_WRITES=1 aerotrace:smoke
+          trap 'docker rm -f aerotrace-smoke >/dev/null' EXIT
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/api/health > /tmp/health.json && break
+            sleep 1
+          done
+          python -c 'import json; s=json.load(open("/tmp/health.json")); assert s["status"] == "ok" and s["index_ready"] is False'
+          curl -fsS http://127.0.0.1:8000/ | grep -qi aerotrace
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/search?q=engine)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/documents -d invalid)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/documents/upload -d invalid)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/jobs/test)" = 403
+          test "$(docker inspect --format '{{.Config.User}}' aerotrace-smoke)" = 10001
