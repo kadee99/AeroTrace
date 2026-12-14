@@ -5,6 +5,8 @@
 !backend/app/
 !backend/app/**
 !backend/requirements.txt
+!backend/scripts/
+!backend/scripts/**
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
