@@ -1,0 +1,90 @@
+name: Full corpus release evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/full-release.yml'
+permissions:
+  contents: read
+jobs:
+  full-corpus:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      PYTHONPATH: ${{ github.workspace }}/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          python -m pip install -r backend/requirements.txt -r backend/requirements-benchmark.txt
+          npm ci --prefix frontend
+          mkdir -p evidence data/raw data/embeddings
+          git rev-parse HEAD > evidence/revision.txt
+          python --version >> evidence/revision.txt
+          lscpu > evidence/cpu.txt
+          free -b > evidence/ram.txt
+      - name: Download declared public corpus
+        run: |
+          set -euo pipefail
+          for split in train validation test; do
+            name="asrs-aviation-reports-$split.jsonl"
+            curl --fail --location --retry 3 --max-time 300 "https://huggingface.co/datasets/elihoole/asrs-aviation-reports/resolve/main/$name" -o "data/raw/$name"
+          done
+          sha256sum data/raw/*.jsonl > evidence/corpus-sha256.txt
+      - name: Build and independently audit corpus
+        working-directory: backend
+        run: |
+          python scripts/run_final_build.py --raw-dir ../data/raw --final-dir ../data/final > /tmp/aerotrace-build.log 2>&1
+          cp ../data/final/evidence/summary.json ../evidence/corpus-summary.json
+      - name: Prepare permitted semantic vectors
+        run: |
+          curl --fail --location --retry 3 --max-time 600 https://dl.fbaipublicfiles.com/fasttext/vectors-english/wiki-news-300d-1M.vec.zip -o /tmp/aerotrace-vectors.zip
+          unzip -q /tmp/aerotrace-vectors.zip -d data/embeddings
+          sha256sum /tmp/aerotrace-vectors.zip > evidence/vector-source-sha256.txt
+          cd backend
+          python scripts/build_semantic_vectors.py --source ../data/embeddings/wiki-news-300d-1M.vec --lexicon ../data/final/indexes/lexicon.json --output ../data/embeddings/fasttext-aerotrace.npz > /tmp/aerotrace-vector-build.log 2>&1
+          python scripts/benchmark_semantic.py --model ../data/embeddings/fasttext-aerotrace.npz --term engine --term runway --term aircraft --repeats 100 > ../evidence/semantic-expansion.json
+      - name: Run integrated real-data acceptance
+        run: |
+          set -u
+          (cd backend && exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8000) > /tmp/aerotrace-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" "${preview_pid:-}" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:8000/api/health | python -c 'import json,sys; assert json.load(sys.stdin)["index_ready"] is True' 2>/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1 || exit 1
+          curl -fsS http://127.0.0.1:8000/api/stats > evidence/runtime-stats.json || exit 1
+          python -c 'import json; s=json.load(open("evidence/runtime-stats.json")); assert s["document_count"] > 45000 and s["semantic_ready"] and s["autocomplete_ready"]' || exit 1
+          status=0
+          python backend/scripts/measure_memory.py --pid "$api_pid" --seconds 120 --interval .1 --workload "Full corpus exact and semantic HTTP requests; server tree only" --commit "$(git rev-parse HEAD)" --output evidence/server-memory.json > /tmp/aerotrace-memory.log 2>&1 &
+          memory_pid=$!
+          python backend/scripts/validate_live_search.py --processed-dir data/final/processed --passes 5 --commit "$(git rev-parse HEAD)" --output evidence/live-exact.json || status=1
+          python backend/scripts/measure_suggest_http.py --index-dir data/final/indexes --samples 300 > evidence/http-suggest.txt || status=1
+          python backend/scripts/check_semantic_http.py --output evidence/semantic-http.json || status=1
+          wait "$memory_pid" || status=1
+          npm run build --prefix frontend || exit 1
+          (cd frontend && exec npm run preview -- --host 127.0.0.1 --port 4173 --strictPort) > /tmp/aerotrace-preview.log 2>&1 &
+          preview_pid=$!
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          (cd frontend && npm run benchmark:autocomplete -- --passes 10 --commit "$(git rev-parse HEAD)" --output ../evidence/autocomplete-browser.json) || status=1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-corpus-measurements
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
