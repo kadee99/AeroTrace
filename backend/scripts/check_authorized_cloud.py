@@ -23,7 +23,7 @@ def main():
     args = parser.parse_args()
     code = os.environ["AEROTRACE_TEST_CODE"]
     base = os.environ.get("BASE_URL", "http://127.0.0.1:8000")
-    with httpx.Client(base_url=base, timeout=15) as client:
+    with httpx.Client(base_url=base, timeout=15, trust_env=False) as client:
         stats = client.get("/api/stats").raise_for_status().json()
         assert client.get("/api/submission/access").json() == {"mode": "code"}
         assert client.post("/api/documents", content=b"invalid").status_code == 403
@@ -42,14 +42,14 @@ def main():
             assert stats["document_count"] == 47723
             evidence = {"baseline": stats["document_count"], "additions": [], "restart_verified": False}
             for kind in ("manual", "txt", "json"):
-                term = "cloudfixture" + uuid.uuid4().hex
+                term = "cloudfixture" + uuid.uuid4().hex[:20]
                 start = time.monotonic()
                 if kind == "manual":
                     response = client.post("/api/documents", headers=headers, json={"synopsis": "Synthetic cloud test", "narrative": term})
                 else:
                     payload = term.encode() if kind == "txt" else json.dumps({
-                        "Report 1.2_Synopsis": "Synthetic cloud test",
-                        "Report 1_Narrative": term
+                        "synopsis": "Synthetic cloud test",
+                        "narrative": term
                     }).encode()
                     response = client.post("/api/documents/upload", headers=headers, files={
                         "file": ("fixture." + kind, payload, "text/plain" if kind == "txt" else "application/json")})
@@ -65,7 +65,8 @@ def main():
                 else:
                     raise AssertionError("Indexing timed out")
                 data = client.get("/api/search", params={"q": term}).raise_for_status().json()
-                assert any(hit["doc_id"] == job["doc_id"] for hit in data["results"])
+                assert data["total"] == 1 and data["results"][0]["doc_id"] == job["doc_id"]
+                assert time.monotonic() - start < 60
                 evidence["additions"].append({"kind": kind, "term": term, "doc_id": job["doc_id"], "seconds": time.monotonic() - start})
             assert client.get("/api/stats").json()["document_count"] == 47726
         evidence["passed"] = True
