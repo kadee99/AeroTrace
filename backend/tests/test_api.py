@@ -275,3 +275,40 @@ def test_local_demo_rejects_foreign_browser_origin():
         for path in ['/api/documents', '/api/documents/upload']:
             assert client.post(path, headers={'Origin': 'https://example.org'}).status_code == 403
         assert client.post('/api/documents', headers={'Origin': 'http://localhost:5173'}, json={'synopsis': 'Test', 'narrative': 'Test report'}).status_code == 202
+
+
+def test_rejects_blank_manual_reports_before_ingestion():
+    service = ServiceStub()
+    with client_for(service) as client:
+        for payload in (
+            {"synopsis": "   ", "narrative": "A valid narrative"},
+            {"synopsis": "A valid synopsis", "narrative": "   "},
+        ):
+            response = client.post("/api/documents", json=payload)
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "invalid_input"
+    assert service.manual is None
+
+
+def test_rejects_empty_and_non_utf8_uploads_before_ingestion():
+    service = ServiceStub()
+    with client_for(service) as client:
+        empty = client.post("/api/documents/upload", files={
+            "file": ("empty.txt", b"", "text/plain")
+        })
+        invalid = client.post("/api/documents/upload", files={
+            "file": ("invalid.txt", b"\xff\xfe", "text/plain")
+        })
+    assert empty.status_code == 400
+    assert empty.json()["error"]["code"] == "invalid_input"
+    assert invalid.status_code == 422
+    assert invalid.json()["error"]["code"] == "invalid_input"
+    assert service.upload is None
+
+
+def test_suggest_rejects_out_of_range_limits():
+    with client_for(ServiceStub()) as client:
+        for limit in (0, 11):
+            response = client.get("/api/suggest", params={"prefix": "run", "limit": limit})
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "invalid_request"
